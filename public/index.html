@@ -20,8 +20,32 @@ body{background:#0f0f0f;color:#f1f1f1;font-family:"Roboto","Segoe UI",Arial,sans
 .watch-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:1.5rem}
 @media (min-width:1280px){.watch-layout{grid-template-columns:minmax(0,1fr) 400px}.watch-layout.is-theater{grid-template-columns:minmax(0,1fr)}}
 .watch-layout.is-theater #playerContainer{max-height:82vh}
-#playerContainer.is-short{aspect-ratio:9/16;width:min(100%,calc(80vh * 9 / 16));margin:0 auto}
+#playerContainer.is-short{aspect-ratio:9/16;width:min(100%,calc(82vh * 9 / 16));max-height:82vh;margin:0 auto;border-radius:16px}
 #playerContainer:fullscreen{aspect-ratio:auto;width:100%;max-height:none;border-radius:0}
+.short-shell{display:none}
+.watch-layout.is-short-view{display:block;max-width:1100px;margin:0 auto}
+.watch-layout.is-short-view .normal-controls,.watch-layout.is-short-view .normal-meta,.watch-layout.is-short-view #relatedList,.watch-layout.is-short-view #queuePanel{display:none!important}
+.watch-layout.is-short-view #shortStageRow{display:flex;align-items:flex-end;justify-content:center;gap:14px;min-height:calc(100vh - 120px);padding:8px 0}
+.watch-layout.is-short-view #shortActions{display:flex;flex-direction:column;align-items:center;gap:14px;flex-shrink:0}
+.watch-layout.is-short-view #shortNav{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;margin-left:10px;align-self:center;flex-shrink:0}
+.short-action-btn{width:48px;height:48px;border-radius:999px;background:#272727;color:#f1f1f1;display:flex;align-items:center;justify-content:center;font-size:18px;border:none;cursor:pointer;transition:background .15s,transform .12s}
+.short-action-btn:hover{background:#3f3f3f}
+.short-action-btn:active{transform:scale(.94)}
+.short-action-wrap{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:#e5e5e5}
+.short-nav-btn{width:52px;height:52px;border-radius:999px;background:#272727;color:#f1f1f1;display:flex;align-items:center;justify-content:center;font-size:18px;border:none;cursor:pointer;transition:background .15s,transform .12s}
+.short-nav-btn:hover{background:#3f3f3f}
+.short-nav-btn:active{transform:scale(.94)}
+.watch-layout.is-short-view #shortOverlay{display:flex}
+#shortOverlay{display:none;position:absolute;left:0;right:0;bottom:0;padding:48px 16px 52px;background:linear-gradient(transparent,rgba(0,0,0,.78));flex-direction:column;gap:8px;pointer-events:none;z-index:10}
+#shortOverlay button,#shortOverlay a{pointer-events:auto}
+#shortDrawerOpen #commentSection{display:block!important}
+.short-comment-toggle-only .watch-layout.is-short-view #commentSection{max-width:600px;margin:16px auto 0}
+@media (max-width:767px){
+  .watch-layout.is-short-view #shortStageRow{position:relative;gap:8px;min-height:calc(100vh - 110px)}
+  .watch-layout.is-short-view #shortNav{display:none}
+  .watch-layout.is-short-view #shortActions{position:absolute;right:8px;bottom:64px;z-index:20}
+  .short-action-btn{width:42px;height:42px;background:rgba(15,15,15,.65);backdrop-filter:blur(6px)}
+}
 </style>
 </head>
 <body class="flex flex-col h-screen">
@@ -58,6 +82,7 @@ body{background:#0f0f0f;color:#f1f1f1;font-family:"Roboto","Segoe UI",Arial,sans
 <div class="flex flex-1 overflow-hidden">
   <aside id="sidebar" class="w-56 flex-shrink-0 bg-[#0f0f0f] border-r border-[#222] hidden md:flex flex-col py-2 px-3 overflow-y-auto select-none">
     <button onclick="goHome()" class="flex items-center gap-4 w-full px-3 py-2.5 rounded-xl hover:bg-[#272727] text-white text-sm font-medium"><i class="fa-solid fa-house w-5 text-center text-red-500"></i>ホーム</button>
+    <button onclick="goShorts()" class="flex items-center gap-4 w-full px-3 py-2.5 rounded-xl hover:bg-[#272727] text-white text-sm font-medium"><i class="fa-solid fa-bolt w-5 text-center text-red-500"></i>ショート</button>
     <button onclick="refreshHome()" class="flex items-center gap-4 w-full px-3 py-2.5 rounded-xl hover:bg-[#272727] text-gray-300 text-sm font-medium"><i class="fa-solid fa-fire w-5 text-center text-amber-500"></i>急上昇</button>
     <button onclick="doSearchDirect('音楽 ヒットチャート')" class="flex items-center gap-4 w-full px-3 py-2.5 rounded-xl hover:bg-[#272727] text-gray-300 text-sm font-medium"><i class="fa-solid fa-music w-5 text-center text-cyan-400"></i>音楽</button>
     <hr class="my-3 border-[#282828]">
@@ -159,18 +184,53 @@ body{background:#0f0f0f;color:#f1f1f1;font-family:"Roboto","Segoe UI",Arial,sans
             </div>
           </div>
 
-          <div id="playerContainer" class="w-full ar169 bg-black rounded-2xl overflow-hidden shadow-2xl border border-[#222] relative">
-            <video id="video-player" class="w-full h-full object-contain" controls playsinline referrerpolicy="no-referrer" preload="metadata">お使いのブラウザは video タグに対応していません。</video>
-            <img id="audioArt" class="hidden absolute inset-0 w-full h-full object-contain" alt="">
-            <audio id="audio-player" class="hidden absolute bottom-0 left-0 w-full" controls referrerpolicy="no-referrer" preload="metadata"></audio>
-            <iframe id="embedPlayer" class="hidden w-full h-full" frameborder="0" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe>
-            <div id="playerStatusBadge" class="absolute top-3 left-3 bg-black/85 text-[11px] text-emerald-400 px-3 py-1.5 rounded-full border border-emerald-700/60 flex items-center gap-2 pointer-events-none transition-opacity">
-              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              <span id="playerStatusText">準備中...</span>
+          <div id="shortStageRow">
+            <div id="playerContainer" class="w-full ar169 bg-black rounded-2xl overflow-hidden shadow-2xl border border-[#222] relative">
+              <video id="video-player" class="w-full h-full object-contain" controls playsinline referrerpolicy="no-referrer" preload="metadata">お使いのブラウザは video タグに対応していません。</video>
+              <img id="audioArt" class="hidden absolute inset-0 w-full h-full object-contain" alt="">
+              <audio id="audio-player" class="hidden absolute bottom-0 left-0 w-full" controls referrerpolicy="no-referrer" preload="metadata"></audio>
+              <iframe id="embedPlayer" class="hidden w-full h-full" frameborder="0" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe>
+              <div id="playerStatusBadge" class="absolute top-3 left-3 bg-black/85 text-[11px] text-emerald-400 px-3 py-1.5 rounded-full border border-emerald-700/60 flex items-center gap-2 pointer-events-none transition-opacity">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span id="playerStatusText">準備中...</span>
+              </div>
+              <div id="shortOverlay">
+                <div class="flex items-center gap-2">
+                  <img id="shortAvatar" class="w-8 h-8 rounded-full bg-[#222] object-cover cursor-pointer" alt="" onclick="openCurrentChannel()">
+                  <button onclick="openCurrentChannel()" id="shortAuthor" class="text-sm font-bold text-white hover:underline truncate max-w-[180px]"></button>
+                  <div id="shortSubscribeBox"></div>
+                </div>
+                <div id="shortTitle" class="text-sm font-semibold text-white line-clamp-2 drop-shadow"></div>
+                <div id="shortMeta" class="text-[11px] text-gray-200/90"></div>
+              </div>
+            </div>
+
+            <div id="shortActions" class="short-shell">
+              <div class="short-action-wrap">
+                <div class="short-action-btn" title="高評価"><i class="fa-solid fa-thumbs-up"></i></div>
+                <span id="shortLikeCount">高評価</span>
+              </div>
+              <div class="short-action-wrap">
+                <button onclick="scrollToShortComments()" class="short-action-btn" title="コメント"><i class="fa-solid fa-comment-dots"></i></button>
+                <span>コメント</span>
+              </div>
+              <div class="short-action-wrap">
+                <button onclick="copyShareUrl()" class="short-action-btn" title="共有"><i class="fa-solid fa-share"></i></button>
+                <span>共有</span>
+              </div>
+              <div class="short-action-wrap">
+                <button onclick="toggleCurrentLater()" class="short-action-btn" title="後で見る"><i class="fa-solid fa-clock"></i></button>
+                <span id="shortLaterLabel">保存</span>
+              </div>
+            </div>
+
+            <div id="shortNav" class="short-shell">
+              <button onclick="step(-1)" class="short-nav-btn" title="前のショート (↑)"><i class="fa-solid fa-arrow-up"></i></button>
+              <button onclick="step(1)" class="short-nav-btn" title="次のショート (↓)"><i class="fa-solid fa-arrow-down"></i></button>
             </div>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2 mt-3">
+          <div class="normal-controls flex flex-wrap items-center gap-2 mt-3">
             <button id="btnPrev" onclick="step(-1)" class="flex items-center gap-1.5 bg-[#222] hover:bg-[#333] border border-[#333] px-3 py-1.5 rounded-full text-xs font-semibold text-gray-200" title="前へ (Shift+P)"><i class="fa-solid fa-backward-step"></i>前へ</button>
             <button id="btnNext" onclick="step(1)" class="flex items-center gap-1.5 bg-[#222] hover:bg-[#333] border border-[#333] px-3 py-1.5 rounded-full text-xs font-semibold text-gray-200" title="次へ (Shift+N)"><i class="fa-solid fa-forward-step"></i>次へ</button>
             <button id="btnLoop" onclick="toggleLoop()" class="flex items-center gap-1.5 bg-[#222] hover:bg-[#333] border border-[#333] px-3 py-1.5 rounded-full text-xs font-semibold text-gray-200"><i class="fa-solid fa-repeat"></i>ループ</button>
@@ -187,9 +247,9 @@ body{background:#0f0f0f;color:#f1f1f1;font-family:"Roboto","Segoe UI",Arial,sans
             <label class="flex items-center gap-1.5 text-xs text-gray-400 cursor-pointer"><input id="autoplayToggle" type="checkbox" onchange="toggleAutoplay(this.checked)" class="accent-red-600">自動再生</label>
           </div>
 
-          <h1 id="wTitle" class="text-lg sm:text-xl font-bold mt-3 text-white break-words"></h1>
+          <h1 id="wTitle" class="normal-meta text-lg sm:text-xl font-bold mt-3 text-white break-words"></h1>
 
-          <div class="flex flex-wrap items-center justify-between gap-4 mt-3 pb-3 border-b border-[#282828]">
+          <div class="normal-meta flex flex-wrap items-center justify-between gap-4 mt-3 pb-3 border-b border-[#282828]">
             <div class="flex items-center gap-3 min-w-0">
               <img id="wAvatar" class="w-10 h-10 rounded-full bg-[#222] cursor-pointer" alt="" onclick="openCurrentChannel()">
               <div class="min-w-0">
@@ -205,7 +265,7 @@ body{background:#0f0f0f;color:#f1f1f1;font-family:"Roboto","Segoe UI",Arial,sans
             </div>
           </div>
 
-          <div id="descBox" class="mt-4 bg-[#1c1c1c] rounded-xl p-4" onclick="expandDesc()">
+          <div id="descBox" class="normal-meta mt-4 bg-[#1c1c1c] rounded-xl p-4" onclick="expandDesc()">
             <div id="wStats" class="text-xs font-bold mb-2"></div>
             <div id="wDesc" class="text-sm text-gray-300 whitespace-pre-wrap break-words leading-relaxed line-clamp-3"></div>
             <button id="descToggle" onclick="event.stopPropagation();toggleDesc()" class="text-xs font-bold text-gray-400 mt-2 block">もっと見る</button>
@@ -480,6 +540,7 @@ function setupSyncPlayback(video, audio, fallbackUrls) {
   on(video, 'playing', resume);
   on(video, 'timeupdate', function() { if (!video.paused) follow(); });
   on(audio, 'error', function() {
+    if (signal.aborted) return;
     logDebug('WARN', '音声トラックエラー。代替音声へ切り替え試行');
     if (fallbackUrls && fallbackIndex < fallbackUrls.length) {
       audio.src = fallbackUrls[fallbackIndex++];
@@ -1160,16 +1221,13 @@ async function playNativeHls(hlsUrl, onFail) {
   try {
     var text = (await bridgeFetch(hlsUrl, 'GET', null, 8000)).text;
     var filtered = keepOriginalAudio(text);
-    if (filtered === text) source = hlsUrl;
-    else if (filtered !== null) source = 'data:application/vnd.apple.mpegurl,' + encodeURIComponent(filtered);
+    if (filtered === text || filtered === null) source = hlsUrl;
+    else source = 'data:application/vnd.apple.mpegurl,' + encodeURIComponent(filtered);
   } catch (e) {
-    logDebug('WARN', 'HLSマニフェストを確認できません: ' + e.message);
+    logDebug('WARN', 'HLSマニフェストを確認できません。直接再生を試行: ' + e.message);
+    source = hlsUrl;
   }
   if (session !== S.session) return;
-  if (!source) {
-    onFail(new Error('HLSにオリジナル音声がありません'));
-    return;
-  }
   seekOnLoad(video, S.startAt);
   video.src = source;
   video.load();
@@ -1670,6 +1728,7 @@ function render(state) {
 function openVideo(video) {
   if (video.isShort) {
     S.shorts = { items: [video] };
+    try { sessionStorage.setItem('benutube_shorts', JSON.stringify([video])); } catch (_) {}
     go({ view: 'watch', v: video.videoId, short: true });
   } else {
     go({ view: 'watch', v: video.videoId });
@@ -1678,7 +1737,32 @@ function openVideo(video) {
 
 function openShort(items, index) {
   S.shorts = { items: items };
+  try { sessionStorage.setItem('benutube_shorts', JSON.stringify(items.slice(0, 50))); } catch (_) {}
   go({ view: 'watch', v: items[index].videoId, short: true });
+}
+
+async function goShorts() {
+  showLoading('ショート動画を取得中...');
+  try {
+    var res = await fetchData('getShortsFeed');
+    hideLoading();
+    if (res.items && res.items.length) {
+      openShort(res.items, 0);
+    } else {
+      toast('ショート動画が見つかりませんでした');
+    }
+  } catch (e) {
+    hideLoading();
+    reportError('ショート動画を取得できません', e);
+  }
+}
+
+function scrollToShortComments() {
+  var sec = $('commentSection');
+  if (sec) {
+    show('commentSection');
+    sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 }
 
 function openChannel(ref, tab) { go({ view: 'channel', ref: ref, tab: tab || '' }); }
@@ -2407,6 +2491,13 @@ function showWatch(state) {
   if (!state.list) S.queue = null;
 
   $('playerContainer').classList.toggle('is-short', !!state.short);
+  $('watchLayout').classList.toggle('is-short-view', !!state.short);
+  if (state.short && (!S.shorts || !S.shorts.items || !S.shorts.items.length)) {
+    try {
+      var cachedShorts = JSON.parse(sessionStorage.getItem('benutube_shorts') || 'null');
+      if (Array.isArray(cachedShorts) && cachedShorts.length) S.shorts = { items: cachedShorts };
+    } catch (_) {}
+  }
   updateTheater();
   populateQualitySelector([]);
   $('wDesc').classList.add('line-clamp-3');
@@ -2544,6 +2635,17 @@ function renderInfo() {
   var sub = $('subscribeBox');
   sub.textContent = '';
   if (page.channelId) sub.appendChild(subscribeButton({ channelId: page.channelId, title: author, thumbnail: page.avatar }));
+
+  $('shortTitle').textContent = realTitle || 'ショート動画';
+  $('shortAuthor').textContent = author;
+  $('shortMeta').textContent = [views, page.date].filter(Boolean).join(' • ');
+  $('shortLikeCount').textContent = page.likes || '高評価';
+  $('shortAvatar').src = page.avatar || '';
+  $('shortAvatar').classList.toggle('invisible', !page.avatar);
+  var shortSub = $('shortSubscribeBox');
+  shortSub.textContent = '';
+  if (page.channelId) shortSub.appendChild(subscribeButton({ channelId: page.channelId, title: author, thumbnail: page.avatar }));
+
   updateLaterLabel();
   if (realTitle) addHistory(S.vid, { title: realTitle, author: author, channelId: page.channelId || item.channelId || '', isShort: !!S.state.short });
 }
@@ -2554,7 +2656,10 @@ function currentVideo() {
 }
 
 function updateLaterLabel() {
-  $('laterLabel').textContent = inLibrary('later', 'videoId', S.vid) ? '追加済み' : '後で見る';
+  var saved = inLibrary('later', 'videoId', S.vid);
+  $('laterLabel').textContent = saved ? '追加済み' : '後で見る';
+  var shortLater = $('shortLaterLabel');
+  if (shortLater) shortLater.textContent = saved ? '保存済' : '保存';
 }
 
 function toggleCurrentLater() {
@@ -2752,6 +2857,16 @@ function init() {
   });
   input.addEventListener('input', function() { $('clearBtn').classList.toggle('hidden', !input.value); });
   document.addEventListener('keydown', handleKey);
+  var shortWheelLock = 0;
+  $('shortStageRow').addEventListener('wheel', function(e) {
+    if (S.state.view !== 'watch' || !S.state.short) return;
+    if (Math.abs(e.deltaY) < 40) return;
+    var now = Date.now();
+    if (now - shortWheelLock < 700) return;
+    shortWheelLock = now;
+    e.preventDefault();
+    step(e.deltaY > 0 ? 1 : -1);
+  }, { passive: false });
   bindPlayerEvents();
   applyVolumeAndSpeed();
 
