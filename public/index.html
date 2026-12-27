@@ -540,7 +540,7 @@ function setupSyncPlayback(video, audio, fallbackUrls) {
   on(video, 'playing', resume);
   on(video, 'timeupdate', function() { if (!video.paused) follow(); });
   on(audio, 'error', function() {
-    if (signal.aborted) return;
+    if (signal.aborted || !audio.getAttribute('src')) return;
     logDebug('WARN', '音声トラックエラー。代替音声へ切り替え試行');
     if (fallbackUrls && fallbackIndex < fallbackUrls.length) {
       audio.src = fallbackUrls[fallbackIndex++];
@@ -847,7 +847,7 @@ function bindPlayerEvents() {
     if (!video.getAttribute('src') && !activeHls) return;
     S.ended = false;
     var candidate = S.currentMethod === 'stream' && S.candidates[S.candidateIndex];
-    if (candidate) S.lastGood = candidate.client + candidate.kind;
+    if (candidate) S.lastGood = candidate.client + candidate.kind + (candidate.proxied ? ':p' : '');
     setStatus(METHOD_STYLES[S.currentMethod].label + 'で再生中' + (video.videoHeight ? ' (' + Math.min(video.videoHeight, video.videoWidth) + 'p)' : ''), true);
   });
   video.addEventListener('error', function() {
@@ -1027,6 +1027,11 @@ function originalAudioLoader(onMissing) {
   };
 }
 
+function proxyUrl(raw) {
+  if (!raw || raw.indexOf('/proxy?') === 0 || raw.indexOf('data:') === 0) return raw;
+  return '/proxy?url=' + encodeURIComponent(raw);
+}
+
 var TOKEN_FREE_CLIENTS = ['VISIONOS', 'ANDROID_VR', 'ANDROID_VR_ALT'];
 
 function buildCandidates(targetRes) {
@@ -1041,22 +1046,30 @@ function buildCandidates(targetRes) {
     return (x < 0 ? 9 : x) - (y < 0 ? 9 : y);
   });
 
-  function direct(client) {
+  function direct(client, useProxy) {
     function own(f) { return (f.clientKey || 'SERVER') === client; }
     var picked = getSelectedStreams(targetRes, vids.filter(own), audios.filter(own));
     if (targetRes === 'mp3' ? !picked.a : !picked.v) return null;
+    if (useProxy) {
+      picked.v = picked.v ? proxyUrl(picked.v) : null;
+      picked.a = picked.a ? proxyUrl(picked.a) : null;
+      picked.audioFallbacks = (picked.audioFallbacks || []).map(proxyUrl);
+      picked.proxied = true;
+    }
     picked.client = client;
     picked.kind = targetRes === 'mp3' ? 'audio' : picked.isCombined || !picked.a ? 'muxed' : 'split';
     return picked;
   }
 
   var hlsList = S.extracted.hlsList || (S.extracted.hlsUrl ? [{ client: 'SERVER', url: S.extracted.hlsUrl }] : []);
-  var hls = hlsList.map(function(h) { return { kind: 'hls', client: h.client, url: h.url }; });
-  var free = clients.filter(function(c) { return TOKEN_FREE_CLIENTS.indexOf(c) >= 0; }).map(direct);
-  var others = clients.filter(function(c) { return TOKEN_FREE_CLIENTS.indexOf(c) < 0; }).map(direct);
-  var list = free.concat(hls, others).filter(Boolean);
+  var hls = hlsList.map(function(h) { return { kind: 'hls', client: h.client, url: h.url, proxied: false }; });
+  var hlsProxied = hlsList.map(function(h) { return { kind: 'hls', client: h.client, url: proxyUrl(h.url), proxied: true }; });
+  var free = clients.filter(function(c) { return TOKEN_FREE_CLIENTS.indexOf(c) >= 0; }).map(function(c) { return direct(c, false); });
+  var others = clients.filter(function(c) { return TOKEN_FREE_CLIENTS.indexOf(c) < 0; }).map(function(c) { return direct(c, false); });
+  var proxied = clients.map(function(c) { return direct(c, true); });
+  var list = free.concat(hls, others, hlsProxied, proxied).filter(Boolean);
 
-  var good = list.findIndex(function(c) { return c.client + c.kind === S.lastGood; });
+  var good = list.findIndex(function(c) { return c.client + c.kind + (c.proxied ? ':p' : '') === S.lastGood; });
   if (good > 0) list.unshift(list.splice(good, 1)[0]);
   return list;
 }
@@ -1075,7 +1088,7 @@ function playCandidate() {
   var candidate = S.candidates[S.candidateIndex];
   var video = $('video-player');
   var audio = $('audio-player');
-  var label = candidate.client + ' ' + (candidate.kind === 'hls' ? 'HLS' : candidate.kind === 'audio' ? '音声' : candidate.videoHeight + 'p ' + (candidate.kind === 'split' ? '分離' : '一体型'));
+  var label = candidate.client + (candidate.proxied ? ' [中継]' : '') + ' ' + (candidate.kind === 'hls' ? 'HLS' : candidate.kind === 'audio' ? '音声' : candidate.videoHeight + 'p ' + (candidate.kind === 'split' ? '分離' : '一体型'));
 
   logDebug('INFO', '再生試行 ' + (S.candidateIndex + 1) + '/' + S.candidates.length + ': ' + label);
   setStatus('ストリームを読み込み中... (' + (S.candidateIndex + 1) + '/' + S.candidates.length + ')');
@@ -1131,6 +1144,34 @@ function handleStreamPlaybackError(err) {
       S.candidateIndex++;
       destroyPlayer();
       playCandidate();
+      return;
+    }
+    if (S.extracted && S.extracted.source === 'browser_null_bridge' && !S.serverStreamTried) {
+      S.serverStreamTried = true;
+      logDebug('INFO', '端末URLで再生不可のため、サーバー取得 (/api/getVideoStreams) + 中継 (/proxy) に切替');
+      var loadId = S.loadId;
+      call('getVideoStreams', S.vid).then(function(res) {
+        if (loadId !== S.loadId) return;
+        (res.debugLogs || []).forEach(function(l) { logDebug('SERVER', l); });
+        if (res && res.success) {
+          res.source = 'server';
+          S.extracted = res;
+          populateQualitySelector(res.resolutions);
+          destroyPlayer();
+          S.candidates = buildCandidates(S.currentRes).filter(function(c) { return c.proxied; })
+            .concat(buildCandidates(S.currentRes).filter(function(c) { return !c.proxied; }));
+          S.candidateIndex = 0;
+          if (S.candidates.length) {
+            playCandidate();
+            return;
+          }
+        }
+        playbackUnavailable('ストリーム再生エラー (Code ' + code + ')', 'すべてのストリームが再生できませんでした。教育用またはnocookieに切り替えると再生できます。');
+      }).catch(function(e) {
+        if (loadId !== S.loadId) return;
+        logDebug('WARN', 'サーバー取得フォールバック失敗: ' + e.message);
+        playbackUnavailable('ストリーム再生エラー (Code ' + code + ')', 'すべてのストリームが再生できませんでした。教育用またはnocookieに切り替えると再生できます。');
+      });
       return;
     }
     logDebug('ERROR', 'すべてのストリームで再生できませんでした');
@@ -1193,18 +1234,25 @@ function attachHls(hlsUrl, targetRes, onFail) {
   }
 }
 
-function playViaHls() {
+function playViaHls(useProxy) {
   var hlsUrl = S.extracted && S.extracted.hlsUrl;
   if (!hlsUrl) {
     playbackUnavailable('HLSマニフェストなし', 'この動画にはHLSマニフェストが提供されていません。教育用またはnocookieをご利用ください。');
     return;
   }
   var session = S.session;
-  setStatus('HLSマニフェスト読み込み中...');
-  attachHls(hlsUrl, '', function(err) {
+  var target = useProxy ? proxyUrl(hlsUrl) : hlsUrl;
+  setStatus(useProxy ? 'HLSマニフェスト読み込み中 (中継)...' : 'HLSマニフェスト読み込み中...');
+  attachHls(target, '', function(err) {
     if (session !== S.session || S.failed) return;
     S.failed = true;
     logDebug('ERROR', 'HLS再生エラー: ' + err.message);
+    if (!useProxy && !/オリジナル音声/.test(err.message)) {
+      logDebug('INFO', 'HLSをサーバー中継 (/proxy) で再試行します');
+      destroyPlayer();
+      playViaHls(true);
+      return;
+    }
     if (/オリジナル音声/.test(err.message)) {
       toast('HLSではオリジナル音声を選べないため、ストリーミング再生に切り替えました', '', null, 5000);
       setTimeout(function() { if (session === S.session) changePlaybackMethod('stream', false); }, 0);
@@ -2477,6 +2525,7 @@ function showWatch(state) {
   S.info = null;
   S.page = null;
   S.extracted = null;
+  S.serverStreamTried = false;
   S.ended = false;
   S.loop = false;
   S.position = 0;
