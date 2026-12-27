@@ -1,0 +1,2768 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BENUTUBE</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.8/dist/hls.min.js"></script>
+<style>
+*{box-sizing:border-box}
+body{background:#0f0f0f;color:#f1f1f1;font-family:"Roboto","Segoe UI",Arial,sans-serif;margin:0;overflow-x:hidden}
+::-webkit-scrollbar{width:8px}
+::-webkit-scrollbar-track{background:#0f0f0f}
+::-webkit-scrollbar-thumb{background:#444;border-radius:4px}
+.line-clamp-2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.line-clamp-3{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ar169{aspect-ratio:16/9}
+.ar916{aspect-ratio:9/16}
+.watch-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:1.5rem}
+@media (min-width:1280px){.watch-layout{grid-template-columns:minmax(0,1fr) 400px}.watch-layout.is-theater{grid-template-columns:minmax(0,1fr)}}
+.watch-layout.is-theater #playerContainer{max-height:82vh}
+#playerContainer.is-short{aspect-ratio:9/16;width:min(100%,calc(80vh * 9 / 16));margin:0 auto}
+#playerContainer:fullscreen{aspect-ratio:auto;width:100%;max-height:none;border-radius:0}
+</style>
+</head>
+<body class="flex flex-col h-screen">
+
+<header class="sticky top-0 z-50 flex items-center justify-between px-2 sm:px-4 h-14 flex-shrink-0 bg-[#0f0f0f] border-b border-[#282828]">
+  <div class="flex items-center gap-1 sm:gap-4">
+    <button onclick="toggleSidebar()" class="p-2 text-white hover:bg-[#272727] rounded-full" title="メニュー"><i class="fa-solid fa-bars"></i></button>
+    <div onclick="goHome()" class="flex items-center gap-2 cursor-pointer select-none">
+      <div class="flex items-center justify-center w-8 h-6 bg-red-600 rounded-lg shadow"><i class="fa-solid fa-play text-white text-xs ml-0.5"></i></div>
+      <span class="hidden sm:inline text-white font-extrabold text-xl tracking-tight">BENUTUBE</span>
+    </div>
+  </div>
+
+  <div class="flex-1 min-w-0 max-w-2xl mx-2 sm:mx-4">
+    <div class="flex items-center w-full">
+      <div class="relative flex-1">
+        <input type="text" id="q" placeholder="動画URL、または検索キーワードを入力"
+          class="w-full min-w-0 bg-[#121212] text-white text-sm pl-4 pr-10 py-2 border border-[#303030] rounded-l-full focus:outline-none focus:border-red-600 placeholder-gray-500"
+        />
+        <button onclick="clearInput()" id="clearBtn" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white p-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <button onclick="doSearch()" class="bg-[#222] hover:bg-[#333] border border-l-0 border-[#303030] px-4 sm:px-6 py-2 rounded-r-full text-gray-300 cursor-pointer"><i class="fa-solid fa-magnifying-glass text-sm"></i></button>
+    </div>
+  </div>
+
+  <div class="flex items-center gap-2">
+    <button onclick="toggleDebugPanel()" class="flex items-center gap-1.5 text-xs bg-[#1f1f1f] hover:bg-[#2a2a2a] border border-[#3a3a3a] px-3 py-1.5 rounded-full text-emerald-400 transition">
+      <i class="fa-solid fa-terminal"></i>
+      <span class="hidden sm:inline font-medium text-gray-300">デバッグログ</span>
+    </button>
+  </div>
+</header>
+
+<div class="flex flex-1 overflow-hidden">
+  <aside id="sidebar" class="w-56 flex-shrink-0 bg-[#0f0f0f] border-r border-[#222] hidden md:flex flex-col py-2 px-3 overflow-y-auto select-none">
+    <button onclick="goHome()" class="flex items-center gap-4 w-full px-3 py-2.5 rounded-xl hover:bg-[#272727] text-white text-sm font-medium"><i class="fa-solid fa-house w-5 text-center text-red-500"></i>ホーム</button>
+    <button onclick="refreshHome()" class="flex items-center gap-4 w-full px-3 py-2.5 rounded-xl hover:bg-[#272727] text-gray-300 text-sm font-medium"><i class="fa-solid fa-fire w-5 text-center text-amber-500"></i>急上昇</button>
+    <button onclick="doSearchDirect('音楽 ヒットチャート')" class="flex items-center gap-4 w-full px-3 py-2.5 rounded-xl hover:bg-[#272727] text-gray-300 text-sm font-medium"><i class="fa-solid fa-music w-5 text-center text-cyan-400"></i>音楽</button>
+    <hr class="my-3 border-[#282828]">
+    <button onclick="goLibrary('subs')" class="flex items-center gap-4 w-full px-3 py-2.5 rounded-xl hover:bg-[#272727] text-gray-300 text-sm font-medium"><i class="fa-solid fa-users w-5 text-center"></i>登録チャンネル</button>
+    <button onclick="goLibrary('history')" class="flex items-center gap-4 w-full px-3 py-2.5 rounded-xl hover:bg-[#272727] text-gray-300 text-sm font-medium"><i class="fa-solid fa-clock-rotate-left w-5 text-center"></i>履歴</button>
+    <button onclick="goLibrary('later')" class="flex items-center gap-4 w-full px-3 py-2.5 rounded-xl hover:bg-[#272727] text-gray-300 text-sm font-medium"><i class="fa-solid fa-clock w-5 text-center"></i>後で見る</button>
+    <button onclick="goLibrary('playlists')" class="flex items-center gap-4 w-full px-3 py-2.5 rounded-xl hover:bg-[#272727] text-gray-300 text-sm font-medium"><i class="fa-solid fa-list-ul w-5 text-center"></i>保存した再生リスト</button>
+    <hr class="my-3 border-[#282828]">
+    <div class="text-[11px] text-gray-400 px-3 bg-[#181818] p-3 rounded-xl border border-[#2d2d2d] leading-relaxed space-y-1.5">
+      <p class="text-emerald-400 font-bold flex items-center gap-1.5"><i class="fa-solid fa-circle-check"></i>Hybrid Proxy Engine</p>
+      <p>• <b>Zero-Server CORS</b> (IP一致)</p>
+      <p>• <b>403時の自動切替</b> (順に試行)</p>
+      <p>• <b>ストリーミングURL</b> (DASH同期)</p>
+      <p>• <b>HLS再生</b> (m3u8ストリーム)</p>
+      <p>• <b>教育用</b> (youtubeeducation)</p>
+      <p>• <b>nocookie</b> (公式100%確実再生)</p>
+    </div>
+    <div class="mt-auto pt-4 border-t border-[#222] text-[11px] text-gray-600 px-3">BENUTUBE Proxy Engine<br>Zero-Server + Render Hybrid</div>
+  </aside>
+
+  <main id="main" class="flex-1 min-w-0 overflow-y-auto p-4 sm:p-6 bg-[#0f0f0f]">
+
+    <div id="loading" class="hidden flex flex-col items-center justify-center py-20">
+      <div class="w-10 h-10 border-4 border-red-600 border-t-transparent rounded-full animate-spin"></div>
+      <p class="text-gray-300 text-sm mt-4 font-medium text-center break-all" id="loadingMsg">読み込み中...</p>
+    </div>
+
+    <div id="errorAlert" class="hidden mb-4 p-4 rounded-xl bg-red-950/80 border border-red-800 text-red-200 text-sm flex items-start justify-between shadow-lg">
+      <div class="flex items-start gap-3">
+        <i class="fa-solid fa-circle-exclamation text-red-400 text-lg mt-0.5"></i>
+        <div>
+          <div class="font-bold text-red-300" id="errorAlertTitle">エラーが発生しました</div>
+          <div class="text-xs text-red-200 mt-1 whitespace-pre-wrap" id="errorAlertBody"></div>
+          <div id="errorAlertActions" class="mt-2.5 flex flex-wrap gap-2"></div>
+        </div>
+      </div>
+      <button onclick="hide('errorAlert')" class="text-red-400 hover:text-white ml-4"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <div id="vHome" class="view">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-xl font-bold flex items-center gap-2 text-white"><i class="fa-solid fa-fire text-amber-500"></i>おすすめ動画</h2>
+        <span id="homeNote" class="text-xs text-amber-400"></span>
+      </div>
+      <div id="homeGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-y-8"></div>
+    </div>
+
+    <div id="vSearch" class="view hidden">
+      <div class="max-w-5xl mx-auto">
+        <div class="flex items-center justify-between mb-4 border-b border-[#282828] pb-3">
+          <h2 id="searchTitle" class="text-lg font-bold text-gray-200"></h2>
+          <span id="searchCount" class="text-xs text-gray-400"></span>
+        </div>
+        <div id="searchList" class="space-y-4"></div>
+      </div>
+    </div>
+
+    <div id="vChannel" class="view hidden">
+      <div class="max-w-6xl mx-auto">
+        <div id="channelHead"></div>
+        <div id="channelTabs" class="flex overflow-x-auto border-b border-[#282828] mt-4 mb-5"></div>
+        <div id="channelBody"></div>
+      </div>
+    </div>
+
+    <div id="vPlaylist" class="view hidden">
+      <div class="max-w-4xl mx-auto">
+        <div id="playlistHead" class="pb-4 mb-3 border-b border-[#282828]"></div>
+        <div id="playlistBody" class="space-y-1"></div>
+      </div>
+    </div>
+
+    <div id="vLibrary" class="view hidden">
+      <div class="max-w-6xl mx-auto">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <h2 id="libraryTitle" class="text-xl font-bold"></h2>
+          <div id="libraryActions" class="flex gap-2"></div>
+        </div>
+        <div id="libraryBody" class="space-y-2"></div>
+      </div>
+    </div>
+
+    <div id="vWatch" class="view hidden">
+      <div id="watchLayout" class="watch-layout max-w-[1700px] mx-auto">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-3 bg-[#181818] p-2.5 rounded-2xl border border-[#2a2a2a]">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs text-gray-400 font-semibold px-2 flex items-center gap-1.5"><i class="fa-solid fa-sliders text-red-500"></i>再生方式:</span>
+              <div class="flex flex-wrap bg-[#101010] p-1 rounded-xl border border-[#333] text-xs font-semibold gap-1">
+                <button onclick="changePlaybackMethod('stream', true)" id="btnOptStream"><i class="fa-solid fa-bolt"></i>ストリーミングURL</button>
+                <button onclick="changePlaybackMethod('hls', true)" id="btnOptHls"><i class="fa-solid fa-satellite-dish"></i>HLS再生</button>
+                <button onclick="changePlaybackMethod('education', true)" id="btnOptEducation"><i class="fa-solid fa-graduation-cap"></i>教育用</button>
+                <button onclick="changePlaybackMethod('nocookie', true)" id="btnOptNocookie"><i class="fa-solid fa-shield-halved"></i>nocookie</button>
+              </div>
+            </div>
+            <div id="qualityControl" class="flex items-center gap-2">
+              <span class="text-xs text-gray-400 font-semibold"><i class="fa-solid fa-gear"></i> 画質:</span>
+              <select id="qualitySelect" onchange="changeQuality(this.value)" class="bg-[#121212] text-white text-xs border border-[#3a3a3a] rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-red-500"></select>
+            </div>
+          </div>
+
+          <div id="playerContainer" class="w-full ar169 bg-black rounded-2xl overflow-hidden shadow-2xl border border-[#222] relative">
+            <video id="video-player" class="w-full h-full object-contain" controls playsinline referrerpolicy="no-referrer" preload="metadata">お使いのブラウザは video タグに対応していません。</video>
+            <img id="audioArt" class="hidden absolute inset-0 w-full h-full object-contain" alt="">
+            <audio id="audio-player" class="hidden absolute bottom-0 left-0 w-full" controls referrerpolicy="no-referrer" preload="metadata"></audio>
+            <iframe id="embedPlayer" class="hidden w-full h-full" frameborder="0" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe>
+            <div id="playerStatusBadge" class="absolute top-3 left-3 bg-black/85 text-[11px] text-emerald-400 px-3 py-1.5 rounded-full border border-emerald-700/60 flex items-center gap-2 pointer-events-none transition-opacity">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span id="playerStatusText">準備中...</span>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 mt-3">
+            <button id="btnPrev" onclick="step(-1)" class="flex items-center gap-1.5 bg-[#222] hover:bg-[#333] border border-[#333] px-3 py-1.5 rounded-full text-xs font-semibold text-gray-200" title="前へ (Shift+P)"><i class="fa-solid fa-backward-step"></i>前へ</button>
+            <button id="btnNext" onclick="step(1)" class="flex items-center gap-1.5 bg-[#222] hover:bg-[#333] border border-[#333] px-3 py-1.5 rounded-full text-xs font-semibold text-gray-200" title="次へ (Shift+N)"><i class="fa-solid fa-forward-step"></i>次へ</button>
+            <button id="btnLoop" onclick="toggleLoop()" class="flex items-center gap-1.5 bg-[#222] hover:bg-[#333] border border-[#333] px-3 py-1.5 rounded-full text-xs font-semibold text-gray-200"><i class="fa-solid fa-repeat"></i>ループ</button>
+            <button onclick="toggleTheater()" class="flex items-center gap-1.5 bg-[#222] hover:bg-[#333] border border-[#333] px-3 py-1.5 rounded-full text-xs font-semibold text-gray-200" title="シアターモード (t)"><i class="fa-solid fa-tv"></i>シアター</button>
+            <button onclick="toggleFullscreen()" class="flex items-center gap-1.5 bg-[#222] hover:bg-[#333] border border-[#333] px-3 py-1.5 rounded-full text-xs font-semibold text-gray-200" title="全画面 (f)"><i class="fa-solid fa-expand"></i>全画面</button>
+            <label class="flex items-center gap-1.5 text-xs text-gray-400">速度
+              <select id="speedSelect" onchange="setSpeed(this.value)" class="bg-[#121212] text-white border border-[#3a3a3a] rounded-lg px-2 py-1">
+                <option value="0.5">0.5x</option><option value="0.75">0.75x</option><option value="1">標準</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="1.75">1.75x</option><option value="2">2x</option>
+              </select>
+            </label>
+            <label class="flex items-center gap-1.5 text-xs text-gray-400"><i class="fa-solid fa-volume-high"></i>
+              <input id="volumeRange" type="range" min="0" max="1" step="0.05" oninput="setVolume(this.value)" class="w-24 accent-red-600" aria-label="音量">
+            </label>
+            <label class="flex items-center gap-1.5 text-xs text-gray-400 cursor-pointer"><input id="autoplayToggle" type="checkbox" onchange="toggleAutoplay(this.checked)" class="accent-red-600">自動再生</label>
+          </div>
+
+          <h1 id="wTitle" class="text-lg sm:text-xl font-bold mt-3 text-white break-words"></h1>
+
+          <div class="flex flex-wrap items-center justify-between gap-4 mt-3 pb-3 border-b border-[#282828]">
+            <div class="flex items-center gap-3 min-w-0">
+              <img id="wAvatar" class="w-10 h-10 rounded-full bg-[#222] cursor-pointer" alt="" onclick="openCurrentChannel()">
+              <div class="min-w-0">
+                <button onclick="openCurrentChannel()" class="font-semibold text-white text-sm hover:text-red-400 block truncate max-w-full" id="wAuthor"></button>
+                <span class="text-xs text-gray-400" id="wViews"></span>
+              </div>
+              <div id="subscribeBox"></div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="flex items-center gap-1.5 bg-[#222] hover:bg-[#333] border border-[#333] px-3 py-1.5 rounded-full text-xs font-semibold text-gray-200" title="高評価数"><i class="fa-solid fa-thumbs-up"></i><span id="likeCount"></span></span>
+              <button onclick="toggleCurrentLater()" class="flex items-center gap-1.5 bg-[#222] hover:bg-[#333] border border-[#333] px-3 py-1.5 rounded-full text-xs font-semibold text-gray-200"><i class="fa-solid fa-clock"></i><span id="laterLabel">後で見る</span></button>
+              <button onclick="copyShareUrl()" class="flex items-center gap-1.5 bg-[#222] hover:bg-[#333] border border-[#333] px-3 py-1.5 rounded-full text-xs font-semibold text-gray-200"><i class="fa-solid fa-share"></i>共有</button>
+            </div>
+          </div>
+
+          <div id="descBox" class="mt-4 bg-[#1c1c1c] rounded-xl p-4" onclick="expandDesc()">
+            <div id="wStats" class="text-xs font-bold mb-2"></div>
+            <div id="wDesc" class="text-sm text-gray-300 whitespace-pre-wrap break-words leading-relaxed line-clamp-3"></div>
+            <button id="descToggle" onclick="event.stopPropagation();toggleDesc()" class="text-xs font-bold text-gray-400 mt-2 block">もっと見る</button>
+          </div>
+
+          <section id="commentSection" class="hidden mt-6">
+            <h2 class="font-bold mb-4">コメント</h2>
+            <div id="commentList" class="space-y-5"></div>
+            <div id="commentMore" class="py-4"></div>
+          </section>
+        </div>
+
+        <aside class="min-w-0 space-y-4">
+          <div id="queuePanel" class="hidden bg-[#161616] border border-[#303030] rounded-2xl overflow-hidden"></div>
+          <div id="relatedList" class="space-y-1"></div>
+        </aside>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<div id="debugPanel" class="hidden fixed bottom-3 right-3 z-50 w-[min(560px,calc(100vw-24px))] bg-[#121212] border border-[#333] rounded-xl p-3 shadow-2xl">
+  <div class="flex items-center justify-between mb-2">
+    <span class="font-bold text-xs text-gray-200"><i class="fa-solid fa-terminal text-emerald-400"></i> デバッグコンソール</span>
+    <div class="flex gap-2">
+      <button onclick="clearDebugLogs()" class="text-xs bg-[#222] hover:bg-[#333] text-gray-300 px-2 py-0.5 rounded">クリア</button>
+      <button onclick="copyDebugLogs()" class="text-xs bg-[#222] hover:bg-[#333] text-emerald-400 px-2 py-0.5 rounded">コピー</button>
+      <button onclick="toggleDebugPanel()" class="text-xs text-gray-400 px-1" aria-label="閉じる"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+  </div>
+  <div id="debugLogBox" class="bg-black p-2 rounded-lg font-mono text-[10px] leading-relaxed h-32 overflow-y-auto text-gray-300 break-all"></div>
+</div>
+
+<div id="toast" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] max-w-[calc(100vw-24px)] bg-[#f1f1f1] text-[#0f0f0f] text-sm px-4 py-3 rounded-lg shadow-2xl flex items-center gap-4" role="status"></div>
+
+<iframe id="kt-null-bridge" sandbox="allow-scripts" style="display:none"></iframe>
+
+<script src="/bridge.js"></script>
+<script>
+var STORE_KEY = 'benutube_lib';
+var PREF_KEY = 'benutube_prefs';
+
+function readStore(key, fallback) {
+  try {
+    var value = JSON.parse(localStorage.getItem(key));
+    return value ? Object.assign(fallback, value) : fallback;
+  } catch (_) {
+    return fallback;
+  }
+}
+
+function writeStore(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (e) {
+    logDebug('WARN', '保存できませんでした: ' + e.message);
+  }
+}
+
+var LIB = readStore(STORE_KEY, { history: [], later: [], subs: [], playlists: [] });
+var PREF = readStore(PREF_KEY, { method: 'stream', res: '', speed: 1, volume: 1, muted: false, autoplay: false, theater: false });
+
+var S = {
+  vid: '',
+  state: { view: 'home' },
+  navId: 0,
+  loadId: 0,
+  info: null,
+  page: null,
+  extracted: null,
+  extractingFor: 0,
+  currentMethod: PREF.method,
+  currentRes: PREF.res,
+  session: new AbortController(),
+  startAt: 0,
+  position: 0,
+  duration: 0,
+  loop: false,
+  ended: false,
+  failed: false,
+  audioOnly: false,
+  embedPlaying: false,
+  queue: null,
+  queues: {},
+  preparing: null,
+  candidates: [],
+  candidateIndex: 0,
+  lastGood: '',
+  shorts: null,
+  channels: {},
+  homeItems: null,
+  debugLogs: []
+};
+
+var METHOD_STYLES = {
+  stream: { button: 'btnOptStream', color: 'bg-red-600', label: 'ストリーミング' },
+  hls: { button: 'btnOptHls', color: 'bg-amber-600', label: 'HLS' },
+  education: { button: 'btnOptEducation', color: 'bg-cyan-600', label: '教育用プレイヤー' },
+  nocookie: { button: 'btnOptNocookie', color: 'bg-purple-600', label: 'nocookie' }
+};
+
+function isEmbed(method) { return method === 'education' || method === 'nocookie'; }
+
+function savePrefs() { writeStore(PREF_KEY, PREF); }
+function saveLibrary() { writeStore(STORE_KEY, LIB); }
+
+function setStatus(text, fade) {
+  var badge = $('playerStatusBadge');
+  $('playerStatusText').textContent = text;
+  badge.classList.remove('opacity-0');
+  clearTimeout(setStatus.timer);
+  if (fade) setStatus.timer = setTimeout(function() { badge.classList.add('opacity-0'); }, 3000);
+}
+
+function currentPosition() {
+  if (isEmbed(S.currentMethod)) return S.position;
+  var media = S.audioOnly ? $('audio-player') : $('video-player');
+  return media.currentTime || S.position;
+}
+
+function newEmbedFrame(url) {
+  var old = $('embedPlayer');
+  var frame = old.cloneNode(false);
+  if (url) frame.setAttribute('src', url);
+  else frame.removeAttribute('src');
+  old.replaceWith(frame);
+  return frame;
+}
+
+function destroyPlayer() {
+  S.session.abort();
+  S.session = new AbortController();
+  S.embedPlaying = false;
+  S.failed = false;
+  S.audioOnly = false;
+  if (activeHls) {
+    activeHls.destroy();
+    activeHls = null;
+  }
+  ['video-player', 'audio-player'].forEach(function(id) {
+    var media = $(id);
+    media.pause();
+    media.removeAttribute('src');
+    media.load();
+  });
+  newEmbedFrame('').classList.add('hidden');
+  hide('audio-player');
+  hide('audioArt');
+  show('video-player');
+}
+
+function onSessionEnd(fn) {
+  S.session.signal.addEventListener('abort', fn, { once: true });
+}
+
+function safePlay(media, onFail) {
+  media.play().catch(function(e) {
+    if (e.name === 'AbortError') return;
+    if (e.name === 'NotAllowedError') {
+      setStatus('再生ボタンを押してください');
+      return;
+    }
+    logDebug('WARN', '再生例外: ' + e.message);
+    if (onFail) onFail(e);
+  });
+}
+
+function applyVolumeAndSpeed() {
+  ['video-player', 'audio-player'].forEach(function(id) {
+    var media = $(id);
+    media.volume = PREF.volume;
+    media.muted = PREF.muted;
+    media.defaultPlaybackRate = PREF.speed;
+    media.playbackRate = PREF.speed;
+  });
+  embedCommand('setVolume', [Math.round(PREF.volume * 100)]);
+  embedCommand(PREF.muted ? 'mute' : 'unMute', []);
+  embedCommand('setPlaybackRate', [PREF.speed]);
+  $('volumeRange').value = PREF.muted ? 0 : PREF.volume;
+  $('speedSelect').value = String(PREF.speed);
+}
+
+function setVolume(value) {
+  PREF.volume = Math.min(1, Math.max(0, Number(value)));
+  PREF.muted = PREF.volume === 0;
+  savePrefs();
+  applyVolumeAndSpeed();
+}
+
+function setSpeed(value) {
+  PREF.speed = Number(value) || 1;
+  savePrefs();
+  applyVolumeAndSpeed();
+}
+
+function embedCommand(func, args) {
+  var frame = $('embedPlayer');
+  if (frame && frame.getAttribute('src') && frame.contentWindow) {
+    frame.contentWindow.postMessage(JSON.stringify({ event: 'command', func: func, args: args || [], id: 'benutube', channel: 'widget' }), '*');
+  }
+}
+
+function getSelectedStreams(targetRes, videoList, audioList) {
+  var vids = videoList.slice();
+  var audios = originalAudios(audioList).slice();
+  vids = vids.filter(function(f) { return !f.isCombined || audioKind('', '', f.url) !== 'dubbed'; });
+  if (!audios.length) vids = vids.filter(function(f) { return f.isCombined; });
+  function byBitrate(a, b) { return (b.abr || 0) - (a.abr || 0); }
+  function byHeight(a, b) { return (b.height || 0) - (a.height || 0); }
+
+  if (targetRes === 'mp3') {
+    audios.sort(byBitrate);
+    return { v: null, a: audios.length ? audios[0].url : null, isCombined: false, videoHeight: 0, audioFallbacks: [] };
+  }
+
+  var limit = targetRes ? parseInt(targetRes, 10) : 1080;
+  var limited = vids.filter(function(f) { return (f.height || 0) <= limit; });
+  if (limited.length > 0) vids = limited;
+
+  var combined = vids.filter(function(f) { return f.isCombined; }).sort(byHeight);
+  var videoOnly = vids.filter(function(f) { return !f.isCombined; }).sort(byHeight);
+  var best;
+  if (targetRes) best = vids.slice().sort(byHeight)[0];
+  else if (combined.length && combined[0].height >= 720) best = combined[0];
+  else best = (audios.length && videoOnly[0]) || combined[0] || vids[0];
+
+  var audioUrls = [];
+  if (best && !best.isCombined) {
+    var m4a = audios.filter(function(f) { return f.ext === 'm4a'; }).sort(byBitrate);
+    var webm = audios.filter(function(f) { return f.ext === 'webm'; }).sort(byBitrate);
+    audioUrls = m4a.concat(webm).map(function(f) { return f.url; });
+  }
+
+  return {
+    v: best ? best.url : null,
+    a: audioUrls[0] || null,
+    isCombined: best ? !!best.isCombined : false,
+    videoHeight: best ? best.height : 0,
+    audioFallbacks: audioUrls.slice(1)
+  };
+}
+
+function setupSyncPlayback(video, audio, fallbackUrls) {
+  var signal = S.session.signal;
+  var fallbackIndex = 0;
+
+  function on(target, type, fn) { target.addEventListener(type, fn, { signal: signal }); }
+  function follow() {
+    if (Math.abs(video.currentTime - audio.currentTime) > 0.3) audio.currentTime = video.currentTime;
+  }
+  function resume() {
+    if (audio.paused && !video.paused) {
+      audio.currentTime = video.currentTime;
+      safePlay(audio);
+    }
+  }
+
+  on(video, 'play', function() { safePlay(audio); });
+  on(video, 'pause', function() { audio.pause(); });
+  on(video, 'seeking', function() { audio.currentTime = video.currentTime; });
+  on(video, 'seeked', function() {
+    audio.currentTime = video.currentTime;
+    if (!video.paused) safePlay(audio);
+  });
+  on(video, 'ratechange', function() { audio.playbackRate = video.playbackRate; });
+  on(video, 'volumechange', function() {
+    audio.volume = video.volume;
+    audio.muted = video.muted;
+  });
+  on(video, 'waiting', function() { audio.pause(); });
+  on(video, 'playing', resume);
+  on(video, 'timeupdate', function() { if (!video.paused) follow(); });
+  on(audio, 'error', function() {
+    logDebug('WARN', '音声トラックエラー。代替音声へ切り替え試行');
+    if (fallbackUrls && fallbackIndex < fallbackUrls.length) {
+      audio.src = fallbackUrls[fallbackIndex++];
+      audio.load();
+      resume();
+    } else {
+      handleStreamPlaybackError(new Error('音声を読み込めません'));
+    }
+  });
+
+  var interval = setInterval(function() { if (!video.paused) follow(); }, 1000);
+  onSessionEnd(function() { clearInterval(interval); });
+}
+
+function playWhenBuffered(medias, seconds, onFail) {
+  var signal = S.session.signal;
+  var primary = medias[0];
+  var done = false;
+
+  function stop() {
+    done = true;
+    clearInterval(interval);
+    clearTimeout(fallback);
+  }
+  function start() {
+    if (done) return;
+    stop();
+    safePlay(primary, onFail);
+  }
+  function ready(media) {
+    if (media.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return false;
+    if (media.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) return true;
+    for (var i = 0; i < media.buffered.length; i++) {
+      if (media.buffered.start(i) <= media.currentTime + 0.1 && media.buffered.end(i) - media.currentTime >= seconds) return true;
+    }
+    return false;
+  }
+
+  var interval = setInterval(function() { if (medias.every(ready)) start(); }, 150);
+  var fallback = setTimeout(start, 6000);
+  signal.addEventListener('abort', stop, { once: true });
+}
+
+function seekOnLoad(media, seconds) {
+  if (!seconds) return;
+  media.addEventListener('loadedmetadata', function() {
+    media.currentTime = Math.min(seconds, Math.max(0, (media.duration || seconds) - 1));
+  }, { once: true, signal: S.session.signal });
+}
+
+function changePlaybackMethod(method, byUser) {
+  var position = currentPosition();
+  if (position > 1) S.startAt = position;
+  destroyPlayer();
+  hide('errorAlert');
+  S.currentMethod = method;
+  if (byUser) {
+    PREF.method = method;
+    savePrefs();
+  }
+  updateMethodButtons();
+  logDebug('INFO', '再生方式: ' + method);
+  startPlayback();
+}
+
+function updateMethodButtons() {
+  Object.keys(METHOD_STYLES).forEach(function(key) {
+    var active = key === S.currentMethod;
+    $(METHOD_STYLES[key].button).className = 'px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 ' +
+      (active ? METHOD_STYLES[key].color + ' text-white shadow' : 'text-gray-400 hover:text-white');
+  });
+  if (S.currentMethod === 'stream') show('qualityControl');
+  else hide('qualityControl');
+}
+
+function startPlayback() {
+  if (!S.vid) return;
+  if (isEmbed(S.currentMethod)) {
+    playViaEmbed(S.currentMethod);
+  } else if (!S.extracted) {
+    setStatus('ストリームを取得中...');
+    fetchStreams(S.vid, S.loadId);
+  } else if (S.currentMethod === 'hls') {
+    playViaHls();
+  } else {
+    playViaStreamingUrl(S.currentRes);
+  }
+  applyVolumeAndSpeed();
+}
+
+function fallbackActions() {
+  return [
+    { label: '教育用で再生', onClick: function() { changePlaybackMethod('education', true); } },
+    { label: 'nocookieで再生', onClick: function() { changePlaybackMethod('nocookie', true); } }
+  ];
+}
+
+function playbackUnavailable(title, message) {
+  if (S.state.list || S.state.short) {
+    toast(title + '。教育用プレイヤーに切り替えました');
+    changePlaybackMethod('education', false);
+    return;
+  }
+  showErrorAlert(title, message, fallbackActions());
+}
+
+function playViaEmbed(method) {
+  var base = S.extracted && (method === 'education' ? S.extracted.educationUrl : S.extracted.nocookieUrl);
+  if (!base) {
+    base = 'https://www.' + (method === 'education' ? 'youtubeeducation.com' : 'youtube-nocookie.com') +
+      '/embed/' + S.vid + '?autoplay=1&enablejsapi=1';
+  }
+  var url = base + '&playsinline=1' + (S.startAt > 1 ? '&start=' + Math.floor(S.startAt) : '');
+  var signal = S.session.signal;
+  var connected = false;
+  var tries = 0;
+
+  hide('video-player');
+  S.position = S.startAt;
+  var frame = newEmbedFrame(url);
+  frame.classList.remove('hidden');
+  setStatus(METHOD_STYLES[method].label + 'で再生', true);
+
+  var timer = setInterval(function() {
+    if (connected || ++tries > 40) {
+      clearInterval(timer);
+      return;
+    }
+    if (frame.contentWindow) {
+      frame.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 'benutube', channel: 'widget' }), '*');
+    }
+  }, 500);
+  onSessionEnd(function() { clearInterval(timer); });
+
+  window.addEventListener('message', function(ev) {
+    if (ev.source !== frame.contentWindow) return;
+    var data;
+    try {
+      data = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
+    } catch (_) {
+      return;
+    }
+    if (!data) return;
+    if (!connected) {
+      connected = true;
+      embedCommand('addEventListener', ['onStateChange']);
+      embedCommand('addEventListener', ['onError']);
+      applyVolumeAndSpeed();
+    }
+    if (data.event === 'onError') {
+      handleEmbedError(data.info);
+      return;
+    }
+    var info = data.info;
+    if (info && typeof info === 'object') {
+      if (typeof info.currentTime === 'number') S.position = info.currentTime;
+      if (info.duration) S.duration = info.duration;
+    }
+    var state = data.event === 'onStateChange' ? info : info && info.playerState;
+    if (state === 1) {
+      S.embedPlaying = true;
+      S.ended = false;
+    } else if (state === 2) {
+      S.embedPlaying = false;
+    } else if (state === 0) {
+      handleEnded();
+    }
+  }, { signal: signal });
+}
+
+function handleEmbedError(code) {
+  if (S.failed) return;
+  S.failed = true;
+  logDebug('ERROR', '埋め込みプレイヤーエラー: ' + code);
+  if (S.state.list || S.state.short) {
+    toast('この動画は再生できないため、次へ進みます');
+    var timer = setTimeout(function() { step(1); }, 2500);
+    onSessionEnd(function() { clearTimeout(timer); });
+  }
+}
+
+function changeQuality(value) {
+  S.currentRes = PREF.res = value;
+  savePrefs();
+  logDebug('INFO', '画質変更: ' + (value || '最高画質'));
+  if (S.currentMethod !== 'stream' || !S.extracted) return;
+  var position = currentPosition();
+  if (position > 1) S.startAt = position;
+  destroyPlayer();
+  startPlayback();
+}
+
+async function fetchStreams(videoId, loadId) {
+  if (S.extractingFor === loadId) return;
+  S.extractingFor = loadId;
+  var found = null;
+
+  try {
+    var bRes = await resolveDirectStreamsBrowser(videoId);
+    if (loadId !== S.loadId) return;
+    if (bRes.diag) logDebug('INFO', 'ブラウザ抽出診断: ' + bRes.diag);
+    if (bRes.success) {
+      found = bRes;
+      logDebug('SUCCESS', '端末取得に成功: 映像=' + bRes.vids.length + ', 音声=' + bRes.audios.length + ', HLS=' + bRes.hlsList.length);
+    }
+  } catch (err) {
+    logDebug('WARN', 'ブラウザ直抽出例外: ' + (err && err.message));
+  }
+
+  if (!found && loadId === S.loadId) {
+    logDebug('WARN', 'サーバー側抽出へフォールバック');
+    try {
+      var res = await call('getVideoStreams', videoId);
+      (res.debugLogs || []).forEach(function(l) { logDebug('SERVER', l); });
+      if (res.success) found = res;
+    } catch (e) {
+      logDebug('WARN', 'サーバー側抽出失敗: ' + e.message);
+    }
+  }
+  if (loadId !== S.loadId) return;
+
+  if (found) {
+    S.extracted = found;
+    populateQualitySelector(found.resolutions);
+    if (!isEmbed(S.currentMethod)) startPlayback();
+  } else if (!isEmbed(S.currentMethod)) {
+    logDebug('WARN', 'ストリームを取得できないため教育用プレイヤーで再生');
+    changePlaybackMethod('education', false);
+  }
+}
+
+function populateQualitySelector(resolutions) {
+  var sel = $('qualitySelect');
+  sel.innerHTML = '';
+  [''].concat(resolutions || [], ['mp3']).forEach(function(r) {
+    var opt = document.createElement('option');
+    opt.value = r;
+    opt.textContent = r === '' ? '最高画質' : r === 'mp3' ? 'MP3音声' : r + 'p';
+    sel.appendChild(opt);
+  });
+  sel.value = String(S.currentRes);
+  if (sel.selectedIndex < 0) sel.value = '';
+}
+
+function togglePlay() {
+  if (isEmbed(S.currentMethod)) {
+    embedCommand(S.embedPlaying ? 'pauseVideo' : 'playVideo');
+    return;
+  }
+  var media = S.audioOnly ? $('audio-player') : $('video-player');
+  if (media.paused) safePlay(media);
+  else media.pause();
+}
+
+function seekTo(seconds) {
+  var target = Math.max(0, seconds);
+  if (isEmbed(S.currentMethod)) {
+    S.position = target;
+    embedCommand('seekTo', [target, true]);
+    return;
+  }
+  var media = S.audioOnly ? $('audio-player') : $('video-player');
+  media.currentTime = target;
+}
+
+function seekBy(delta) { seekTo(currentPosition() + delta); }
+
+function replay() {
+  S.ended = false;
+  seekTo(0);
+  if (isEmbed(S.currentMethod)) embedCommand('playVideo');
+  else safePlay(S.audioOnly ? $('audio-player') : $('video-player'));
+}
+
+function handleEnded() {
+  if (S.ended) return;
+  S.ended = true;
+  saveProgress(true);
+  if (S.loop) {
+    replay();
+  } else if (S.state.list) {
+    step(1);
+  } else if (S.state.short) {
+    if (PREF.autoplay) step(1);
+    else replay();
+  } else if (PREF.autoplay && S.page && S.page.related.length) {
+    var next = S.page.related[0];
+    var timer = setTimeout(function() { go({ view: 'watch', v: next.videoId }); }, 5000);
+    onSessionEnd(function() { clearTimeout(timer); hide('toast'); });
+    toast('まもなく次の動画: ' + next.title, 'キャンセル', function() { clearTimeout(timer); }, 5000);
+  }
+}
+
+function bindPlayerEvents() {
+  var referrer = document.createElement('meta');
+  referrer.name = 'referrer';
+  referrer.content = 'no-referrer';
+  document.head.appendChild(referrer);
+
+  var video = $('video-player');
+  var audio = $('audio-player');
+
+  video.addEventListener('playing', function() {
+    if (!video.getAttribute('src') && !activeHls) return;
+    S.ended = false;
+    var candidate = S.currentMethod === 'stream' && S.candidates[S.candidateIndex];
+    if (candidate) S.lastGood = candidate.client + candidate.kind;
+    setStatus(METHOD_STYLES[S.currentMethod].label + 'で再生中' + (video.videoHeight ? ' (' + Math.min(video.videoHeight, video.videoWidth) + 'p)' : ''), true);
+  });
+  video.addEventListener('error', function() {
+    if (video.getAttribute('src')) handleStreamPlaybackError(video.error);
+  });
+  audio.addEventListener('playing', function() {
+    if (S.audioOnly) {
+      S.ended = false;
+      setStatus('音声のみ再生中', true);
+    }
+  });
+  audio.addEventListener('error', function() {
+    if (S.audioOnly && audio.getAttribute('src')) handleStreamPlaybackError(audio.error);
+  });
+  [video, audio].forEach(function(media) {
+    media.addEventListener('timeupdate', function() {
+      if (media !== (S.audioOnly ? audio : video) || !media.currentTime) return;
+      S.position = media.currentTime;
+      if (media.duration && isFinite(media.duration)) S.duration = media.duration;
+    });
+    media.addEventListener('ended', function() {
+      if (media === (S.audioOnly ? audio : video)) handleEnded();
+    });
+  });
+  video.addEventListener('volumechange', function() {
+    if (video.volume === PREF.volume && video.muted === PREF.muted) return;
+    PREF.volume = video.volume;
+    PREF.muted = video.muted;
+    savePrefs();
+    $('volumeRange').value = PREF.muted ? 0 : PREF.volume;
+  });
+  video.addEventListener('ratechange', function() {
+    if (video.playbackRate === PREF.speed || !video.getAttribute('src')) return;
+    PREF.speed = video.playbackRate;
+    savePrefs();
+    $('speedSelect').value = String(PREF.speed);
+  });
+  setInterval(function() { saveProgress(false); }, 5000);
+  window.addEventListener('pagehide', function() { saveProgress(false); });
+}
+
+function decodedForms(value) {
+  var forms = [String(value || '')];
+  for (var i = 0; i < 3; i++) {
+    try {
+      var next = decodeURIComponent(forms[forms.length - 1]);
+      if (next === forms[forms.length - 1]) break;
+      forms.push(next);
+    } catch (_) {
+      break;
+    }
+  }
+  return forms;
+}
+
+function audioKind(name, xtags, url) {
+  var tags = decodedForms(xtags);
+  try {
+    tags.push(atob(decodedForms(xtags).pop().replace(/-/g, '+').replace(/_/g, '/')));
+  } catch (_) {}
+  var text = tags.concat(decodedForms(url)).join('\n');
+  if (/acont[^a-z]{0,6}original/i.test(text)) return 'original';
+  if (/acont[^a-z]{0,6}(dubbed|descriptive|secondary)/i.test(text)) return 'dubbed';
+  if (/original|オリジナル/i.test(name || '')) return 'original';
+  if (/dubbed|descriptive|吹き替え|音声ガイド|解説音声/i.test(name || '')) return 'dubbed';
+  return '';
+}
+
+function originalAudios(list) {
+  function kind(f) { return audioKind(f.track, f.xtags, f.url); }
+  var originals = list.filter(function(f) { return kind(f) === 'original'; });
+  if (originals.length) return originals;
+  var others = list.filter(function(f) { return kind(f) !== 'dubbed'; });
+  var defaults = others.filter(function(f) { return f.isDefault !== false; });
+  return defaults.length ? defaults : others;
+}
+
+function parseAttributes(line) {
+  var attrs = {};
+  var pattern = /([A-Z0-9-]+)=("[^"]*"|[^,]*)/g;
+  var match;
+  var body = line.slice(line.indexOf(':') + 1);
+  while ((match = pattern.exec(body))) attrs[match[1]] = match[2].replace(/^"|"$/g, '');
+  return attrs;
+}
+
+function keepOriginalAudio(manifest) {
+  var lines = String(manifest).split(/\r?\n/);
+  var entries = [];
+
+  for (var i = 0; i < lines.length; i++) {
+    var isMedia = lines[i].indexOf('#EXT-X-MEDIA:') === 0 && /TYPE=AUDIO/.test(lines[i]);
+    var isStream = lines[i].indexOf('#EXT-X-STREAM-INF:') === 0;
+    if (!isMedia && !isStream) continue;
+    var attrs = parseAttributes(lines[i]);
+    var uriLine = i;
+    if (isStream) {
+      do { uriLine++; } while (uriLine < lines.length && (!lines[uriLine] || lines[uriLine].charAt(0) === '#'));
+    }
+    var url = isMedia ? attrs.URI : lines[uriLine];
+    var language = attrs.LANGUAGE || String(attrs['YT-EXT-AUDIO-CONTENT-ID'] || '').split('.')[0];
+    entries.push({
+      start: i,
+      end: uriLine,
+      media: isMedia,
+      attrs: attrs,
+      language: language,
+      kind: audioKind(isMedia ? attrs.NAME : '', attrs['YT-EXT-XTAGS'], url)
+    });
+  }
+
+  function languages(list) {
+    return list.map(function(e) { return e.language; }).filter(function(v, i, all) { return v && all.indexOf(v) === i; });
+  }
+  function tagged(e) { return !!(e.kind || e.language); }
+
+  var candidates = entries.filter(tagged);
+  var originals = candidates.filter(function(e) { return e.kind === 'original'; });
+  var dubbed = candidates.filter(function(e) { return e.kind === 'dubbed'; });
+  if (!dubbed.length && languages(candidates).length <= 1) return manifest;
+
+  var keep;
+  if (originals.length) {
+    keep = originals;
+  } else {
+    var plain = entries.filter(function(e) { return !tagged(e); });
+    var rest = candidates.filter(function(e) { return e.kind !== 'dubbed'; });
+    if (plain.some(function(e) { return !e.media; }) && !candidates.some(function(e) { return e.media; })) keep = [];
+    else if (rest.length && languages(rest).length <= 1) keep = rest;
+    else return null;
+  }
+
+  var audioMedia = candidates.filter(function(e) { return e.media; });
+  var keptGroups = {};
+  keep.forEach(function(e) { if (e.media) keptGroups[e.attrs['GROUP-ID']] = true; });
+
+  var drop = {};
+  var replace = {};
+  entries.forEach(function(e) {
+    var wanted;
+    if (e.media) {
+      wanted = keep.indexOf(e) >= 0;
+      if (wanted) {
+        replace[e.start] = lines[e.start].replace(/DEFAULT=NO/, 'DEFAULT=YES').replace(/AUTOSELECT=NO/, 'AUTOSELECT=YES');
+      }
+    } else if (audioMedia.length && e.attrs.AUDIO) {
+      wanted = !!keptGroups[e.attrs.AUDIO] && (!tagged(e) || keep.indexOf(e) >= 0 || !originals.some(function(o) { return !o.media; }));
+    } else {
+      wanted = keep.length ? keep.indexOf(e) >= 0 : !tagged(e);
+    }
+    if (!wanted) {
+      for (var line = e.start; line <= e.end; line++) drop[line] = true;
+    }
+  });
+
+  var result = lines.map(function(line, i) { return replace[i] || line; }).filter(function(line, i) { return !drop[i]; });
+  return result.some(function(line) { return line.indexOf('#EXT-X-STREAM-INF:') === 0; }) ? result.join('\n') : null;
+}
+
+function originalAudioLoader(onMissing) {
+  return class extends Hls.DefaultConfig.loader {
+    load(context, config, callbacks) {
+      var success = callbacks.onSuccess;
+      var patched = context.type !== 'manifest' ? callbacks : Object.assign({}, callbacks, {
+        onSuccess: function(response, stats, ctx, details) {
+          var filtered = keepOriginalAudio(response.data);
+          if (filtered === null) {
+            onMissing();
+            return;
+          }
+          response.data = filtered;
+          success(response, stats, ctx, details);
+        }
+      });
+      super.load(context, config, patched);
+    }
+  };
+}
+
+var TOKEN_FREE_CLIENTS = ['VISIONOS', 'ANDROID_VR', 'ANDROID_VR_ALT'];
+
+function buildCandidates(targetRes) {
+  if (!S.extracted) return [];
+  var vids = S.extracted.vids || [];
+  var audios = S.extracted.audios || [];
+  var clients = vids.concat(audios).map(function(f) { return f.clientKey || 'SERVER'; })
+    .filter(function(c, i, all) { return all.indexOf(c) === i; });
+  clients.sort(function(a, b) {
+    var x = TOKEN_FREE_CLIENTS.indexOf(a);
+    var y = TOKEN_FREE_CLIENTS.indexOf(b);
+    return (x < 0 ? 9 : x) - (y < 0 ? 9 : y);
+  });
+
+  function direct(client) {
+    function own(f) { return (f.clientKey || 'SERVER') === client; }
+    var picked = getSelectedStreams(targetRes, vids.filter(own), audios.filter(own));
+    if (targetRes === 'mp3' ? !picked.a : !picked.v) return null;
+    picked.client = client;
+    picked.kind = targetRes === 'mp3' ? 'audio' : picked.isCombined || !picked.a ? 'muxed' : 'split';
+    return picked;
+  }
+
+  var hlsList = S.extracted.hlsList || (S.extracted.hlsUrl ? [{ client: 'SERVER', url: S.extracted.hlsUrl }] : []);
+  var hls = hlsList.map(function(h) { return { kind: 'hls', client: h.client, url: h.url }; });
+  var free = clients.filter(function(c) { return TOKEN_FREE_CLIENTS.indexOf(c) >= 0; }).map(direct);
+  var others = clients.filter(function(c) { return TOKEN_FREE_CLIENTS.indexOf(c) < 0; }).map(direct);
+  var list = free.concat(hls, others).filter(Boolean);
+
+  var good = list.findIndex(function(c) { return c.client + c.kind === S.lastGood; });
+  if (good > 0) list.unshift(list.splice(good, 1)[0]);
+  return list;
+}
+
+function playViaStreamingUrl(targetRes) {
+  S.candidates = buildCandidates(targetRes);
+  S.candidateIndex = 0;
+  if (!S.candidates.length) {
+    playbackUnavailable('ストリーム取得失敗', '直接ストリームURLが見つかりませんでした。教育用またはnocookieをご利用ください。');
+    return;
+  }
+  playCandidate();
+}
+
+function playCandidate() {
+  var candidate = S.candidates[S.candidateIndex];
+  var video = $('video-player');
+  var audio = $('audio-player');
+  var label = candidate.client + ' ' + (candidate.kind === 'hls' ? 'HLS' : candidate.kind === 'audio' ? '音声' : candidate.videoHeight + 'p ' + (candidate.kind === 'split' ? '分離' : '一体型'));
+
+  logDebug('INFO', '再生試行 ' + (S.candidateIndex + 1) + '/' + S.candidates.length + ': ' + label);
+  setStatus('ストリームを読み込み中... (' + (S.candidateIndex + 1) + '/' + S.candidates.length + ')');
+
+  var media = video;
+  if (candidate.kind === 'audio') {
+    media = audio;
+    S.audioOnly = true;
+    hide('video-player');
+    $('audioArt').src = 'https://i.ytimg.com/vi/' + S.vid + '/hqdefault.jpg';
+    show('audioArt');
+    show('audio-player');
+    seekOnLoad(audio, S.startAt);
+    audio.src = candidate.a;
+    audio.load();
+    safePlay(audio);
+  } else if (candidate.kind === 'hls') {
+    attachHls(candidate.url, candidate.quality || S.currentRes, handleStreamPlaybackError);
+  } else {
+    seekOnLoad(video, S.startAt);
+    video.src = candidate.v;
+    video.load();
+    if (candidate.kind === 'muxed') {
+      playWhenBuffered([video], 2, handleStreamPlaybackError);
+    } else {
+      seekOnLoad(audio, S.startAt);
+      audio.src = candidate.a;
+      audio.load();
+      setupSyncPlayback(video, audio, candidate.audioFallbacks);
+      playWhenBuffered([video, audio], 2, handleStreamPlaybackError);
+    }
+  }
+
+  var watchdog = setTimeout(function() {
+    if (media.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) handleStreamPlaybackError(new Error('読み込みタイムアウト'));
+  }, 12000);
+  onSessionEnd(function() { clearTimeout(watchdog); });
+  applyVolumeAndSpeed();
+}
+
+function handleStreamPlaybackError(err) {
+  if (S.failed || S.currentMethod !== 'stream' || !S.candidates.length) return;
+  S.failed = true;
+  var media = S.audioOnly ? $('audio-player') : $('video-player');
+  var code = media.error ? media.error.code : '-';
+  logDebug('WARN', '再生失敗 (コード: ' + code + ') ' + ((err && err.message) || ''));
+  var session = S.session;
+  setTimeout(function() {
+    if (session !== S.session) return;
+    var position = currentPosition();
+    if (position > 1) S.startAt = position;
+    if (S.candidateIndex + 1 < S.candidates.length) {
+      S.candidateIndex++;
+      destroyPlayer();
+      playCandidate();
+      return;
+    }
+    logDebug('ERROR', 'すべてのストリームで再生できませんでした');
+    setStatus('再生できませんでした');
+    if (S.state.list || S.state.short) {
+      playbackUnavailable('ストリーム再生エラー');
+      return;
+    }
+    showErrorAlert(
+      'ストリーム再生エラー (Code ' + code + ')',
+      '端末で取得したすべてのストリームが再生できませんでした。教育用またはnocookieに切り替えると再生できます。',
+      fallbackActions()
+    );
+  }, 0);
+}
+
+function attachHls(hlsUrl, targetRes, onFail) {
+  var video = $('video-player');
+  var session = S.session;
+
+  if (window.Hls && Hls.isSupported()) {
+    var recovered = false;
+    var hls = activeHls = new Hls({
+      enableWorker: true,
+      lowLatencyMode: false,
+      startPosition: S.startAt || -1,
+      pLoader: originalAudioLoader(function() {
+        setTimeout(function() {
+          if (session === S.session) onFail(new Error('HLSにオリジナル音声がありません'));
+        }, 0);
+      })
+    });
+    hls.loadSource(hlsUrl);
+    hls.attachMedia(video);
+    hls.on(Hls.Events.MANIFEST_PARSED, function() {
+      var limit = parseInt(targetRes, 10);
+      if (limit) {
+        var best = -1;
+        hls.levels.forEach(function(level, i) {
+          if (Math.min(level.width || level.height, level.height) <= limit) best = i;
+        });
+        if (best >= 0) hls.currentLevel = best;
+      }
+      safePlay(video);
+    });
+    hls.on(Hls.Events.ERROR, function(ev, data) {
+      if (!data.fatal || hls !== activeHls) return;
+      logDebug('WARN', 'HLSエラー', { type: data.type, details: data.details, code: data.response && data.response.code });
+      if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !recovered) {
+        recovered = true;
+        hls.recoverMediaError();
+        return;
+      }
+      onFail(new Error('HLS ' + data.details));
+    });
+  } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+    playNativeHls(hlsUrl, onFail);
+  } else {
+    onFail(new Error('このブラウザはHLS非対応です'));
+  }
+}
+
+function playViaHls() {
+  var hlsUrl = S.extracted && S.extracted.hlsUrl;
+  if (!hlsUrl) {
+    playbackUnavailable('HLSマニフェストなし', 'この動画にはHLSマニフェストが提供されていません。教育用またはnocookieをご利用ください。');
+    return;
+  }
+  var session = S.session;
+  setStatus('HLSマニフェスト読み込み中...');
+  attachHls(hlsUrl, '', function(err) {
+    if (session !== S.session || S.failed) return;
+    S.failed = true;
+    logDebug('ERROR', 'HLS再生エラー: ' + err.message);
+    if (/オリジナル音声/.test(err.message)) {
+      toast('HLSではオリジナル音声を選べないため、ストリーミング再生に切り替えました', '', null, 5000);
+      setTimeout(function() { if (session === S.session) changePlaybackMethod('stream', false); }, 0);
+      return;
+    }
+    playbackUnavailable('HLS再生エラー', 'HLSストリームの再生に失敗しました。教育用またはnocookieをお試しください。');
+  });
+}
+
+async function playNativeHls(hlsUrl, onFail) {
+  var video = $('video-player');
+  var session = S.session;
+  var source = null;
+  try {
+    var text = (await bridgeFetch(hlsUrl, 'GET', null, 8000)).text;
+    var filtered = keepOriginalAudio(text);
+    if (filtered === text) source = hlsUrl;
+    else if (filtered !== null) source = 'data:application/vnd.apple.mpegurl,' + encodeURIComponent(filtered);
+  } catch (e) {
+    logDebug('WARN', 'HLSマニフェストを確認できません: ' + e.message);
+  }
+  if (session !== S.session) return;
+  if (!source) {
+    onFail(new Error('HLSにオリジナル音声がありません'));
+    return;
+  }
+  seekOnLoad(video, S.startAt);
+  video.src = source;
+  video.load();
+  video.addEventListener('error', function() { onFail(new Error('HLS 読み込み失敗')); }, { once: true, signal: session.signal });
+  safePlay(video);
+}
+
+var G = (typeof google !== 'undefined' && google.script && google.script.run) ? google.script.run : null;
+var activeHls = null;
+
+var YT_API_BASES = [
+  'https://www.googleapis.com/youtubei/v1',
+  'https://youtubei.googleapis.com/youtubei/v1'
+];
+
+var BROWSER_CLIENTS = {
+  ANDROID_VR: {
+    clientName: 'ANDROID_VR', clientVersion: '1.60.19', androidSdkVersion: 32,
+    osName: 'Android', osVersion: '12L', deviceMake: 'Oculus', deviceModel: 'Quest 3', hl: 'ja', gl: 'JP'
+  },
+  ANDROID: {
+    clientName: 'ANDROID', clientVersion: '20.03.35',
+    osName: 'Android', osVersion: '14', androidSdkVersion: 34, hl: 'ja', gl: 'JP'
+  },
+  ANDROID_VR_ALT: {
+    clientName: 'ANDROID_VR', clientVersion: '1.56.21', androidSdkVersion: 32,
+    osName: 'Android', osVersion: '12L', deviceMake: 'Oculus', deviceModel: 'Quest 3', hl: 'ja', gl: 'JP'
+  },
+  IOS: {
+    clientName: 'IOS', clientVersion: '20.03.02', deviceMake: 'Apple', deviceModel: 'iPhone16,2',
+    osName: 'iPhone', osVersion: '18.2.1.22C161', hl: 'ja', gl: 'JP'
+  },
+  VISIONOS: {
+    clientName: 'VISIONOS', clientVersion: '1.02', deviceMake: 'Apple', deviceModel: 'RealityDevice17,1',
+    osName: 'visionOS', osVersion: '26.5.23O471', hl: 'ja', gl: 'JP'
+  },
+  ANDROID_SDKLESS: {
+    clientName: 'ANDROID', clientVersion: '20.10.38',
+    osName: 'Android', osVersion: '15', hl: 'ja', gl: 'JP'
+  },
+  IOS_ALT: {
+    clientName: 'IOS', clientVersion: '20.11.6', deviceMake: 'Apple', deviceModel: 'iPhone16,2',
+    osName: 'iPhone', osVersion: '18.3.2.22D82', hl: 'ja', gl: 'JP'
+  },
+  TVHTML5: {
+    clientName: 'TVHTML5', clientVersion: '7.20260707.07.00', platform: 'TV', hl: 'ja', gl: 'JP'
+  }
+};
+
+var visitorDataByClient = {};
+var bridgeReady = false;
+var bridgeQueue = [];
+var reqIdCounter = 0;
+var pendingReqs = new Map();
+
+(function initNullBridge() {
+  var bridgeFrame = document.getElementById('kt-null-bridge');
+  if (!bridgeFrame) return;
+
+  window.addEventListener('message', function(ev) {
+    var d = ev.data;
+    if (ev.source !== bridgeFrame.contentWindow || !d || typeof d !== 'object') return;
+    if (d.type === 'KT_BRIDGE_READY') {
+      bridgeReady = true;
+      while (bridgeQueue.length > 0) {
+        bridgeFrame.contentWindow.postMessage(bridgeQueue.shift(), '*');
+      }
+      return;
+    }
+    if (d.type === 'KT_BRIDGE_RES') {
+      var p = pendingReqs.get(d.id);
+      if (!p) return;
+      pendingReqs.delete(d.id);
+      if (d.ok) p.resolve(d);
+      else p.reject(new Error(d.error || ('HTTP ' + d.status)));
+    }
+  });
+
+  bridgeFrame.srcdoc =
+    '<!DOCTYPE html><html><head><meta name="referrer" content="no-referrer"></he' + 'ad><body><scr' + 'ipt>' +
+    'window.addEventListener("message", async (ev) => {' +
+    '  const d = ev.data;' +
+    '  if (!d || d.type !== "KT_BRIDGE_FETCH") return;' +
+    '  try {' +
+    '    const opts = { method: d.method || "GET", mode: "cors", credentials: "omit", cache: "no-store" };' +
+    '    if (d.body) {' +
+    '      opts.headers = { "Content-Type": "text/plain;charset=UTF-8" };' +
+    '      opts.body = typeof d.body === "string" ? d.body : JSON.stringify(d.body);' +
+    '    }' +
+    '    const r = await fetch(d.url, opts);' +
+    '    const text = await r.text();' +
+    '    let json = null;' +
+    '    try { json = JSON.parse(text); } catch (_) {}' +
+    '    ev.source.postMessage({ type: "KT_BRIDGE_RES", id: d.id, ok: r.ok, status: r.status, text, json }, "*");' +
+    '  } catch (err) {' +
+    '    ev.source.postMessage({ type: "KT_BRIDGE_RES", id: d.id, ok: false, error: String(err && err.message || err) }, "*");' +
+    '  }' +
+    '});' +
+    'window.parent.postMessage({ type: "KT_BRIDGE_READY" }, "*");' +
+    '</scr' + 'ipt></bo' + 'dy></html>';
+})();
+
+function bridgeFetch(url, method, body, timeoutMs) {
+  method = method || 'POST';
+  timeoutMs = timeoutMs || 12000;
+  return new Promise(function(resolve, reject) {
+    var bridgeFrame = document.getElementById('kt-null-bridge');
+    if (!bridgeFrame) { reject(new Error('No bridge iframe')); return; }
+    var id = ++reqIdCounter;
+    var timer = setTimeout(function() {
+      if (pendingReqs.has(id)) {
+        pendingReqs.delete(id);
+        reject(new Error('通信タイムアウト'));
+      }
+    }, timeoutMs);
+    pendingReqs.set(id, {
+      resolve: function(res) { clearTimeout(timer); resolve(res); },
+      reject: function(err) { clearTimeout(timer); reject(err); }
+    });
+    var msg = { type: 'KT_BRIDGE_FETCH', id: id, url: url, method: method, body: body };
+    if (bridgeReady && bridgeFrame.contentWindow) {
+      bridgeFrame.contentWindow.postMessage(msg, '*');
+    } else {
+      bridgeQueue.push(msg);
+    }
+  });
+}
+
+async function ytInnerTubeBrowser(endpoint, payload, clientKey, opts) {
+  opts = opts || {};
+  var client = Object.assign({}, BROWSER_CLIENTS[clientKey] || BROWSER_CLIENTS.ANDROID_VR);
+  if (!opts.skipVisitorData) {
+    var vdSeed = visitorDataByClient[clientKey] || '';
+    if (vdSeed && !client.visitorData) client.visitorData = vdSeed;
+  }
+  var extraPayload = Object.assign({}, payload);
+  if (endpoint === 'player' && !extraPayload.playbackContext && clientKey === 'TVHTML5') {
+    extraPayload.playbackContext = { contentPlaybackContext: { signatureTimestamp: 20795 } };
+  }
+  var body = Object.assign({ context: { client: client } }, extraPayload);
+
+  var lastErr = null;
+  for (var i = 0; i < YT_API_BASES.length; i++) {
+    try {
+      var res = await bridgeFetch(YT_API_BASES[i] + '/' + endpoint + '?prettyPrint=false', 'POST', body, 10000);
+      if (res && res.json) {
+        var vd = res.json.responseContext && res.json.responseContext.visitorData;
+        if (vd && typeof vd === 'string') visitorDataByClient[clientKey] = vd;
+        return res.json;
+      }
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr || new Error('InnerTube Browser API Error');
+}
+
+function canPlayMime(kind, mime) {
+  try {
+    var el = document.createElement(kind);
+    if (!mime) return true;
+    return el.canPlayType(String(mime)) !== '';
+  } catch (_) {
+    return true;
+  }
+}
+
+function parseBrowserPlayer(p, clientKey) {
+  var sd = p && p.streamingData;
+  if (!sd) return null;
+
+  var vids = [];
+  var audios = [];
+  var resolutionsSet = {};
+
+  var combinedList = sd.formats || [];
+  for (var i = 0; i < combinedList.length; i++) {
+    var f = combinedList[i];
+    if (f && f.url && canPlayMime('video', f.mimeType)) {
+      var h = parseInt(f.qualityLabel, 10) || f.height || 360;
+      resolutionsSet[h] = true;
+      vids.push({
+        url: f.url,
+        format_id: String(f.itag || ''),
+        height: h,
+        ext: (f.mimeType && f.mimeType.indexOf('webm') >= 0) ? 'webm' : 'mp4',
+        qualityLabel: f.qualityLabel || (h + 'p'),
+        isCombined: true,
+        clientKey: clientKey
+      });
+    }
+  }
+
+  var adaptive = sd.adaptiveFormats || [];
+  for (var j = 0; j < adaptive.length; j++) {
+    var af = adaptive[j];
+    if (!af || !af.url) continue;
+    var mime = String(af.mimeType || '');
+    if (mime.indexOf('audio/') === 0 && canPlayMime('audio', mime)) {
+      var ext = mime.indexOf('webm') >= 0 ? 'webm' : 'm4a';
+      var abr = af.averageBitrate ? Math.round(af.averageBitrate / 1000) : (af.bitrate ? Math.round(af.bitrate / 1000) : 128);
+      audios.push({
+        url: af.url,
+        format_id: String(af.itag || ''),
+        ext: ext,
+        abr: abr,
+        isDefault: !af.audioTrack || !!af.audioTrack.audioIsDefault,
+        track: (af.audioTrack && af.audioTrack.displayName) || '',
+        xtags: af.xtags || '',
+        clientKey: clientKey
+      });
+    } else if (mime.indexOf('video/') === 0 && canPlayMime('video', mime)) {
+      var ah = parseInt(af.qualityLabel, 10) || af.height || 0;
+      if (ah) resolutionsSet[ah] = true;
+      vids.push({
+        url: af.url,
+        format_id: String(af.itag || ''),
+        height: ah,
+        ext: mime.indexOf('webm') >= 0 ? 'webm' : 'mp4',
+        qualityLabel: af.qualityLabel || (ah + 'p'),
+        isCombined: false,
+        clientKey: clientKey
+      });
+    }
+  }
+
+  return {
+    clientKey: clientKey,
+    vids: vids,
+    audios: audios,
+    resolutionsSet: resolutionsSet,
+    hlsManifestUrl: sd.hlsManifestUrl || ''
+  };
+}
+
+async function resolveDirectStreamsBrowser(videoId) {
+  var results = [];
+  var diag = [];
+
+  async function fetchClient(clientKey) {
+    function player() {
+      return ytInnerTubeBrowser('player', { videoId: videoId, contentCheckOk: true, racyCheckOk: true }, clientKey);
+    }
+    function visitor() {
+      return ytInnerTubeBrowser('visitor_id', {}, clientKey, { skipVisitorData: true }).catch(function() { return null; });
+    }
+    function statusOf(p) {
+      return (p && p.playabilityStatus && p.playabilityStatus.status) || 'NO_STATUS';
+    }
+    try {
+      if (/^(ANDROID_VR|VISIONOS)/.test(clientKey) && !visitorDataByClient[clientKey]) await visitor();
+      var p = await player();
+      if (statusOf(p) === 'LOGIN_REQUIRED' || statusOf(p) === 'UNPLAYABLE') {
+        var fresh = await visitor();
+        if (fresh && fresh.responseContext && fresh.responseContext.visitorData) p = await player();
+      }
+      var parsed = parseBrowserPlayer(p, clientKey);
+      if (!parsed || (!parsed.vids.length && !parsed.audios.length && !parsed.hlsManifestUrl)) {
+        diag.push(clientKey + ':' + statusOf(p));
+        return;
+      }
+      diag.push(clientKey + ':' + statusOf(p) +
+        '(直接' + parsed.vids.length + '/' + parsed.audios.length + (parsed.hlsManifestUrl ? ',HLS' : '') + ')');
+      results.push(parsed);
+    } catch (err) {
+      diag.push(clientKey + ':ERR');
+    }
+  }
+
+  var groups = [['VISIONOS', 'ANDROID_VR', 'ANDROID', 'IOS'], ['ANDROID_VR_ALT', 'ANDROID_SDKLESS', 'IOS_ALT', 'TVHTML5']];
+  for (var g = 0; g < groups.length; g++) {
+    for (var i = 0; i < groups[g].length; i++) await fetchClient(groups[g][i]);
+    if (results.some(function(r) { return TOKEN_FREE_CLIENTS.indexOf(r.clientKey) >= 0 || r.hlsManifestUrl; })) break;
+  }
+
+  var allVids = [];
+  var allAudios = [];
+  var resSet = {};
+  var hlsList = [];
+  results.forEach(function(r) {
+    allVids = allVids.concat(r.vids);
+    allAudios = allAudios.concat(r.audios);
+    Object.keys(r.resolutionsSet).forEach(function(k) { resSet[k] = true; });
+    if (r.hlsManifestUrl) hlsList.push({ client: r.clientKey, url: r.hlsManifestUrl });
+  });
+
+  return {
+    success: allVids.length > 0 || allAudios.length > 0 || hlsList.length > 0,
+    source: 'browser_null_bridge',
+    videoId: videoId,
+    vids: allVids,
+    audios: allAudios,
+    resolutions: Object.keys(resSet).map(Number).sort(function(a, b) { return b - a; }),
+    hlsList: hlsList,
+    hlsUrl: hlsList.length ? hlsList[0].url : '',
+    educationUrl: 'https://www.youtubeeducation.com/embed/' + videoId + '?autoplay=1&enablejsapi=1',
+    nocookieUrl: 'https://www.youtube-nocookie.com/embed/' + videoId + '?autoplay=1&enablejsapi=1',
+    diag: diag.join(' / ')
+  };
+}
+
+function $(id) { return document.getElementById(id); }
+function show(id) { var el = $(id); if (el) el.classList.remove('hidden'); }
+function hide(id) { var el = $(id); if (el) el.classList.add('hidden'); }
+
+function showLoading(msg) { $('loadingMsg').textContent = msg || '読み込み中...'; show('loading'); }
+function hideLoading() { hide('loading'); }
+
+function el(tag, className, text) {
+  var node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined && text !== null) node.textContent = text;
+  return node;
+}
+
+function icon(name) { return el('i', 'fa-solid fa-' + name); }
+
+function button(label, iconName, onClick, className) {
+  var node = el('button', className || 'flex items-center gap-2 bg-[#222] hover:bg-[#333] border border-[#333] px-4 py-2 rounded-full text-xs font-semibold text-gray-200 transition');
+  node.type = 'button';
+  if (iconName) node.appendChild(icon(iconName));
+  if (label) node.appendChild(el('span', '', label));
+  node.addEventListener('click', function(e) {
+    e.stopPropagation();
+    onClick(node);
+  });
+  return node;
+}
+
+function image(src, className) {
+  var img = el('img', className);
+  img.loading = 'lazy';
+  img.alt = '';
+  img.referrerPolicy = 'no-referrer';
+  if (src) img.src = src;
+  return img;
+}
+
+function clickable(node, onClick) {
+  node.tabIndex = 0;
+  node.setAttribute('role', 'button');
+  node.addEventListener('click', onClick);
+  node.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && e.target === node) onClick();
+  });
+  return node;
+}
+
+function call(fn) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  return new Promise(function(resolve, reject) {
+    if (!G) {
+      reject(new Error('サーバーに接続できません。Renderで公開したURLから開いてください。'));
+      return;
+    }
+    var runner = G.withSuccessHandler(resolve).withFailureHandler(function(err) {
+      reject(new Error((err && err.message) || String(err || '通信エラー')));
+    });
+    runner[fn].apply(runner, args);
+  });
+}
+
+async function fetchData(fn) {
+  var res = await call.apply(null, arguments);
+  if (!res || res.success === false) throw new Error((res && res.error) || '取得できませんでした');
+  return res;
+}
+
+function reportError(title, error) {
+  hideLoading();
+  logDebug('ERROR', title + ': ' + error.message);
+  showErrorAlert(title, error.message);
+}
+
+function safeString(value) {
+  if (typeof value !== 'object') return String(value);
+  try {
+    return JSON.stringify(value);
+  } catch (_) {
+    return String(value);
+  }
+}
+
+function logDebug(level, msg, detail) {
+  var line = '[' + new Date().toLocaleTimeString() + '] [' + level + '] ' + msg + (detail ? ' ' + safeString(detail) : '');
+  S.debugLogs.push(line);
+  if (S.debugLogs.length > 500) S.debugLogs.shift();
+
+  var box = $('debugLogBox');
+  if (!box) return;
+  var colors = { ERROR: 'text-red-400 font-bold', WARN: 'text-amber-400', SUCCESS: 'text-emerald-400', INFO: 'text-cyan-400' };
+  box.appendChild(el('div', colors[level] || 'text-gray-300', line));
+  while (box.childElementCount > 500) box.firstElementChild.remove();
+  box.scrollTop = box.scrollHeight;
+}
+
+function clearDebugLogs() {
+  S.debugLogs = [];
+  $('debugLogBox').textContent = '';
+}
+
+function copyDebugLogs() { copyText(S.debugLogs.join('\n'), 'デバッグログをコピーしました'); }
+
+function toggleDebugPanel() { $('debugPanel').classList.toggle('hidden'); }
+
+function copyText(text, message) {
+  function fallback() {
+    var area = el('textarea', 'fixed opacity-0');
+    area.value = text;
+    document.body.appendChild(area);
+    area.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+    area.remove();
+    if (ok) toast(message);
+    else showErrorAlert('コピーできませんでした', text);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function() { toast(message); }, fallback);
+  } else {
+    fallback();
+  }
+}
+
+function toast(message, actionLabel, action, duration) {
+  var box = $('toast');
+  box.textContent = '';
+  box.appendChild(el('span', 'line-clamp-3', message));
+  if (actionLabel) {
+    box.appendChild(button(actionLabel, '', function() {
+      hide('toast');
+      action();
+    }, 'text-sky-400 font-bold flex-shrink-0'));
+  }
+  show('toast');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(function() { hide('toast'); }, duration || 3000);
+}
+
+function showErrorAlert(title, message, actions) {
+  $('errorAlertTitle').textContent = title || 'エラー';
+  $('errorAlertBody').textContent = message || '';
+  var box = $('errorAlertActions');
+  box.textContent = '';
+  (actions || []).forEach(function(act) {
+    box.appendChild(button(act.label, '', act.onClick, 'text-xs bg-red-800 hover:bg-red-700 text-white font-bold px-3 py-1.5 rounded-lg'));
+  });
+  show('errorAlert');
+}
+
+function scriptHistory() {
+  return typeof google !== 'undefined' && google.script && google.script.history;
+}
+
+function go(state, replace) {
+  var history = scriptHistory();
+  if (history) {
+    if (replace) history.replace(state, {}, '');
+    else history.push(state, {}, '');
+  }
+  render(state);
+}
+
+function switchView(name) {
+  document.querySelectorAll('.view').forEach(function(node) { node.classList.add('hidden'); });
+  show('v' + name);
+  $('main').scrollTop = 0;
+}
+
+function leaveWatch() {
+  if (!S.vid) return;
+  saveProgress(false);
+  S.loadId++;
+  destroyPlayer();
+  S.vid = '';
+}
+
+function render(state) {
+  var nav = ++S.navId;
+  S.state = state;
+  hideLoading();
+  hide('errorAlert');
+  hide('toast');
+  if (window.matchMedia('(max-width: 767px)').matches) {
+    $('sidebar').classList.add('hidden');
+    $('sidebar').classList.remove('flex');
+  }
+  if (state.view !== 'watch') leaveWatch();
+
+  if (state.view === 'watch') showWatch(state);
+  else if (state.view === 'search') showSearch(state, nav);
+  else if (state.view === 'channel') showChannel(state, nav);
+  else if (state.view === 'playlist') showPlaylist(state, nav);
+  else if (state.view === 'library') showLibrary(state, nav);
+  else showHome(nav);
+}
+
+function openVideo(video) {
+  if (video.isShort) {
+    S.shorts = { items: [video] };
+    go({ view: 'watch', v: video.videoId, short: true });
+  } else {
+    go({ view: 'watch', v: video.videoId });
+  }
+}
+
+function openShort(items, index) {
+  S.shorts = { items: items };
+  go({ view: 'watch', v: items[index].videoId, short: true });
+}
+
+function openChannel(ref, tab) { go({ view: 'channel', ref: ref, tab: tab || '' }); }
+function openPlaylist(id) { go({ view: 'playlist', id: id }); }
+
+function inLibrary(list, key, value) {
+  return LIB[list].some(function(item) { return item[key] === value; });
+}
+
+function toggleLibrary(list, key, entry) {
+  var exists = inLibrary(list, key, entry[key]);
+  LIB[list] = LIB[list].filter(function(item) { return item[key] !== entry[key]; });
+  if (!exists) LIB[list].unshift(entry);
+  saveLibrary();
+  return !exists;
+}
+
+function videoEntry(v) {
+  return {
+    videoId: v.videoId,
+    title: v.title,
+    author: v.author || '',
+    channelId: v.channelId || '',
+    thumbnail: v.thumbnail || 'https://i.ytimg.com/vi/' + v.videoId + '/hqdefault.jpg',
+    duration: v.duration || '',
+    isShort: !!v.isShort
+  };
+}
+
+function toggleWatchLater(video) {
+  var added = toggleLibrary('later', 'videoId', videoEntry(video));
+  toast(added ? '「後で見る」に追加しました' : '「後で見る」から削除しました');
+  return added;
+}
+
+function thumbBox(v, className) {
+  var box = el('div', 'relative bg-[#1c1c1c] rounded-xl overflow-hidden flex-shrink-0 ' + className);
+  box.appendChild(image(v.thumbnail, 'w-full h-full object-cover group-hover:scale-105 transition duration-200'));
+  if (v.duration) box.appendChild(el('span', 'absolute bottom-1 right-1 bg-black/80 text-white text-[11px] font-semibold px-1.5 rounded', v.duration));
+  var saved = LIB.history.find(function(h) { return h.videoId === v.videoId; });
+  if (saved && saved.dur && saved.pos) {
+    var bar = el('div', 'absolute left-0 bottom-0 h-1 bg-red-600');
+    bar.style.width = Math.min(100, saved.pos / saved.dur * 100) + '%';
+    box.appendChild(bar);
+  }
+  return box;
+}
+
+function metaLine(v) {
+  return [v.viewCount, v.publishedText].filter(Boolean).join(' • ');
+}
+
+function authorLink(v, className) {
+  var node = el('div', className, v.author || '');
+  if (v.channelId) {
+    node.classList.add('hover:text-white', 'cursor-pointer', 'w-fit');
+    node.addEventListener('click', function(e) {
+      e.stopPropagation();
+      openChannel(v.channelId);
+    });
+  }
+  return node;
+}
+
+function laterButton(v) {
+  return button('', 'clock', function() { toggleWatchLater(v); },
+    'absolute top-2 right-2 w-8 h-8 rounded-full bg-black/75 text-white text-xs opacity-0 group-hover:opacity-100 focus:opacity-100 transition');
+}
+
+function videoCard(v, onClick) {
+  var card = clickable(el('div', 'flex flex-col cursor-pointer group min-w-0'), onClick || function() { openVideo(v); });
+  var thumb = thumbBox(v, 'w-full ar169 mb-3');
+  var later = laterButton(v);
+  later.title = '後で見る';
+  thumb.appendChild(later);
+  card.appendChild(thumb);
+  card.appendChild(el('h3', 'text-sm font-semibold text-white line-clamp-2 leading-snug group-hover:text-red-400 transition', v.title));
+  card.appendChild(authorLink(v, 'text-xs text-gray-400 mt-1'));
+  card.appendChild(el('div', 'text-[11px] text-gray-500 mt-0.5', metaLine(v)));
+  return card;
+}
+
+function videoRow(v, onClick, compact) {
+  var card = clickable(el('div', 'flex gap-3 p-1.5 rounded-xl hover:bg-[#1a1a1a] cursor-pointer group min-w-0' + (compact ? '' : ' flex-col sm:flex-row')), onClick || function() { openVideo(v); });
+  card.appendChild(thumbBox(v, compact ? 'w-40 ar169' : 'w-full sm:w-80 ar169'));
+  var body = el('div', 'flex-1 min-w-0 py-0.5');
+  body.appendChild(el('h3', (compact ? 'text-sm' : 'text-base sm:text-lg') + ' font-semibold text-white line-clamp-2 leading-snug group-hover:text-red-400', v.title));
+  body.appendChild(el('div', 'text-xs text-gray-500 mt-1', metaLine(v)));
+  body.appendChild(authorLink(v, 'text-xs text-gray-400 mt-1'));
+  card.appendChild(body);
+  return card;
+}
+
+function shortCard(v, onClick) {
+  var card = clickable(el('div', 'cursor-pointer group min-w-0'), onClick);
+  var box = el('div', 'relative rounded-xl overflow-hidden bg-[#1c1c1c] ar916');
+  box.appendChild(image(v.thumbnail, 'w-full h-full object-cover group-hover:scale-105 transition duration-200'));
+  card.appendChild(box);
+  card.appendChild(el('h3', 'text-sm font-semibold text-white line-clamp-2 mt-2', v.title));
+  card.appendChild(el('div', 'text-[11px] text-gray-500', v.viewCount || ''));
+  return card;
+}
+
+function playlistCard(p) {
+  var card = clickable(el('div', 'cursor-pointer group min-w-0'), function() { openPlaylist(p.playlistId); });
+  var box = el('div', 'relative ar169 rounded-xl overflow-hidden bg-[#1c1c1c]');
+  box.appendChild(image(p.thumbnail, 'w-full h-full object-cover'));
+  var badge = el('div', 'absolute bottom-1 right-1 bg-black/85 text-[11px] font-semibold px-2 py-0.5 rounded flex items-center gap-1.5');
+  badge.appendChild(icon('list-ul'));
+  badge.appendChild(el('span', '', p.count || '再生リスト'));
+  box.appendChild(badge);
+  card.appendChild(box);
+  card.appendChild(el('h3', 'text-sm font-semibold text-white line-clamp-2 mt-2 group-hover:text-red-400', p.title));
+  card.appendChild(button('すべて再生', 'play', function() { playPlaylist(p.playlistId, false); },
+    'mt-1 text-xs text-sky-400 hover:text-sky-300 flex items-center gap-1.5'));
+  return card;
+}
+
+function channelRow(c) {
+  var row = clickable(el('div', 'flex items-center gap-4 p-2 rounded-xl hover:bg-[#1a1a1a] cursor-pointer'), function() { openChannel(c.channelId); });
+  row.appendChild(image(c.thumbnail, 'w-16 h-16 rounded-full object-cover bg-[#222]'));
+  var body = el('div', 'min-w-0');
+  body.appendChild(el('div', 'font-semibold text-white', c.title));
+  body.appendChild(el('div', 'text-xs text-gray-400', c.note || 'チャンネル'));
+  row.appendChild(body);
+  return row;
+}
+
+function parseTime(text) {
+  return text.split(':').reduce(function(total, part) { return total * 60 + Number(part); }, 0);
+}
+
+function richText(container, text, seekable) {
+  container.textContent = '';
+  String(text || '').split(/(https?:\/\/[^\s<>"']+|(?<![\d:])(?:\d{1,2}:)?\d{1,2}:[0-5]\d(?![\d:]))/g).forEach(function(part, i) {
+    if (!part) return;
+    if (i % 2 === 0) {
+      container.appendChild(document.createTextNode(part));
+    } else if (/^https?:/.test(part)) {
+      var link = el('a', 'text-sky-400 hover:underline break-all', part);
+      link.href = part;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.addEventListener('click', function(e) { e.stopPropagation(); });
+      container.appendChild(link);
+    } else if (seekable) {
+      container.appendChild(button(part, '', function() {
+        seekTo(parseTime(part));
+        $('main').scrollTop = 0;
+      }, 'text-sky-400 hover:underline'));
+    } else {
+      container.appendChild(document.createTextNode(part));
+    }
+  });
+}
+
+function postCard(post) {
+  var card = el('article', 'border border-[#303030] rounded-2xl p-4 bg-[#141414]');
+  var head = el('div', 'flex items-center gap-3 mb-2');
+  head.appendChild(image(post.avatar, 'w-10 h-10 rounded-full bg-[#222]'));
+  var who = el('div', 'min-w-0');
+  who.appendChild(el('div', 'text-sm font-semibold', post.sharedBy || post.author));
+  who.appendChild(el('div', 'text-xs text-gray-500', post.published));
+  head.appendChild(who);
+  card.appendChild(head);
+
+  if (post.sharedBy) {
+    if (post.sharedText) card.appendChild(el('p', 'text-sm mb-2 whitespace-pre-wrap', post.sharedText));
+    card.appendChild(el('div', 'text-xs text-gray-400 mb-1', post.author + ' の投稿を共有'));
+  }
+  var text = el('div', 'text-sm text-gray-200 whitespace-pre-wrap break-words leading-relaxed');
+  richText(text, post.text, false);
+  card.appendChild(text);
+
+  if (post.images.length) {
+    var grid = el('div', 'grid gap-2 mt-3 ' + (post.images.length > 1 ? 'grid-cols-2' : 'grid-cols-1'));
+    post.images.forEach(function(src) {
+      var link = el('a', 'block');
+      link.href = src;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.appendChild(image(src, 'w-full max-h-[520px] object-contain rounded-xl bg-black'));
+      grid.appendChild(link);
+    });
+    card.appendChild(grid);
+  }
+  if (post.poll.length) {
+    var poll = el('div', 'mt-3 space-y-2');
+    post.poll.forEach(function(choice) {
+      poll.appendChild(el('div', 'border border-[#3a3a3a] rounded-lg px-3 py-2 text-sm', choice));
+    });
+    card.appendChild(poll);
+  }
+  if (post.video) {
+    var row = videoRow(post.video, null, true);
+    row.classList.add('mt-3', 'border', 'border-[#303030]');
+    card.appendChild(row);
+  }
+  if (post.playlist) {
+    var holder = el('div', 'mt-3 max-w-xs');
+    holder.appendChild(playlistCard(post.playlist));
+    card.appendChild(holder);
+  }
+
+  var foot = el('div', 'flex gap-5 mt-3 text-xs text-gray-400');
+  var likes = el('span', 'flex items-center gap-1.5');
+  likes.appendChild(icon('thumbs-up'));
+  likes.appendChild(el('span', '', post.likes || '0'));
+  var comments = el('span', 'flex items-center gap-1.5');
+  comments.appendChild(icon('comment'));
+  comments.appendChild(el('span', '', post.comments || '0'));
+  foot.appendChild(likes);
+  foot.appendChild(comments);
+  card.appendChild(foot);
+  return card;
+}
+
+var GRID_CLASS = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 gap-y-8';
+var SHORTS_CLASS = 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 gap-3';
+
+function moreButton(token, kind, onPage) {
+  var wrap = el('div', 'flex justify-center py-6');
+  var current = token;
+  if (!current) return wrap;
+  wrap.appendChild(button('もっと見る', 'chevron-down', async function(node) {
+    node.disabled = true;
+    var nav = S.navId;
+    try {
+      var res = await fetchData('getMore', current, kind);
+      if (nav !== S.navId) return;
+      onPage(res);
+      current = res.continuation !== current ? res.continuation : '';
+      if (!current) wrap.remove();
+    } catch (e) {
+      toast(e.message);
+    }
+    node.disabled = false;
+  }));
+  return wrap;
+}
+
+async function showHome(nav) {
+  switchView('Home');
+  var grid = $('homeGrid');
+  if (!S.homeItems) {
+    grid.textContent = '';
+    showLoading('動画を取得中...');
+    try {
+      var res = await fetchData('getTrendingVideos');
+      if (nav !== S.navId) return;
+      S.homeItems = res.items;
+      S.homeNote = res.isPreset ? '自動取得に失敗したため、固定のおすすめを表示しています' : '';
+    } catch (e) {
+      if (nav === S.navId) reportError('取得失敗', e);
+      return;
+    }
+    hideLoading();
+  }
+  $('homeNote').textContent = S.homeNote || '';
+  grid.textContent = '';
+  S.homeItems.forEach(function(v) { grid.appendChild(videoCard(v)); });
+}
+
+function refreshHome() {
+  S.homeItems = null;
+  go({ view: 'home' });
+}
+
+function goHome() { go({ view: 'home' }); }
+
+function doSearch() {
+  var q = $('q').value.trim();
+  if (q) doSearchDirect(q);
+}
+
+function doSearchDirect(query) { go({ view: 'search', q: query }); }
+
+async function showSearch(state, nav) {
+  switchView('Search');
+  $('q').value = state.q;
+  show('clearBtn');
+  $('searchTitle').textContent = '「' + state.q + '」の検索結果';
+  var list = $('searchList');
+  list.textContent = '';
+  showLoading('「' + state.q + '」を検索中...');
+  logDebug('INFO', '検索: ' + state.q);
+
+  var res;
+  try {
+    res = await fetchData('searchVideos', state.q);
+  } catch (e) {
+    if (nav === S.navId) reportError('検索できませんでした', e);
+    return;
+  }
+  if (nav !== S.navId) return;
+  hideLoading();
+
+  if (res.isDirect) {
+    go(res.playlistId ? { view: 'watch', v: res.videoId, list: res.playlistId } : { view: 'watch', v: res.videoId }, true);
+    return;
+  }
+  if (res.isPlaylist) {
+    go({ view: 'playlist', id: res.playlistId }, true);
+    return;
+  }
+  if (res.isChannel) {
+    go({ view: 'channel', ref: res.channel, tab: '' }, true);
+    return;
+  }
+
+  var videos = el('div', 'space-y-3');
+  res.channels.slice(0, 3).forEach(function(c) { list.appendChild(channelRow(c)); });
+  if (res.playlists.length) {
+    list.appendChild(el('h3', 'font-bold pt-2', '再生リスト'));
+    var lists = el('div', 'grid grid-cols-2 sm:grid-cols-4 gap-3');
+    res.playlists.slice(0, 8).forEach(function(p) { lists.appendChild(playlistCard(p)); });
+    list.appendChild(lists);
+  }
+  var shorts = res.items.filter(function(v) { return v.isShort; });
+  if (shorts.length) {
+    list.appendChild(el('h3', 'font-bold pt-2', 'ショート'));
+    var row = el('div', 'grid grid-cols-2 sm:grid-cols-5 gap-3');
+    shorts.slice(0, 10).forEach(function(v, i) { row.appendChild(shortCard(v, function() { openShort(shorts, i); })); });
+    list.appendChild(row);
+  }
+  function addVideos(items) {
+    items.filter(function(v) { return !v.isShort; }).forEach(function(v) { videos.appendChild(videoRow(v)); });
+  }
+  addVideos(res.items);
+  list.appendChild(videos);
+  list.appendChild(moreButton(res.continuation, 'search', function(page) { addVideos(page.items); }));
+}
+
+var TAB_LABELS = { videos: '動画', shorts: 'ショート', streams: 'ライブ', playlists: '再生リスト', posts: '投稿' };
+
+async function showChannel(state, nav) {
+  switchView('Channel');
+  var head = $('channelHead');
+  var tabsBox = $('channelTabs');
+  var body = $('channelBody');
+  head.textContent = '';
+  tabsBox.textContent = '';
+  body.textContent = '';
+
+  var data = S.channels[state.ref];
+  if (!data) {
+    showLoading('チャンネルを取得中...');
+    try {
+      var res = await fetchData('getChannel', state.ref);
+      data = { channel: res.channel, tabs: res.tabs, pages: {} };
+    } catch (e) {
+      if (nav === S.navId) reportError('チャンネルを表示できません', e);
+      return;
+    }
+    S.channels[state.ref] = S.channels[data.channel.id] = data;
+    if (nav !== S.navId) return;
+    hideLoading();
+  }
+
+  var channel = data.channel;
+  if (channel.banner) head.appendChild(image(channel.banner, 'w-full h-24 sm:h-40 object-cover rounded-2xl mb-4'));
+  var row = el('div', 'flex items-center gap-4');
+  row.appendChild(image(channel.thumbnail, 'w-16 h-16 sm:w-28 sm:h-28 rounded-full bg-[#222] flex-shrink-0'));
+  var info = el('div', 'min-w-0');
+  info.appendChild(el('h2', 'text-xl sm:text-3xl font-bold break-words', channel.title));
+  info.appendChild(el('div', 'text-xs text-gray-400 mt-1', channel.details));
+  info.appendChild(el('p', 'text-xs text-gray-500 mt-1 line-clamp-2', channel.description));
+  var subWrap = el('div', 'mt-2 w-fit');
+  subWrap.appendChild(subscribeButton({ channelId: channel.id, title: channel.title, thumbnail: channel.thumbnail }));
+  info.appendChild(subWrap);
+  row.appendChild(info);
+  head.appendChild(row);
+
+  var tabs = data.tabs.length ? data.tabs : ['videos', 'shorts', 'playlists', 'posts'].map(function(key) { return { key: key, params: '' }; });
+  var active = tabs.find(function(t) { return t.key === state.tab; }) || tabs[0];
+  tabs.forEach(function(tab) {
+    tabsBox.appendChild(button(TAB_LABELS[tab.key], '', function() {
+      go({ view: 'channel', ref: state.ref, tab: tab.key }, true);
+    }, 'px-4 py-3 text-sm font-semibold whitespace-nowrap border-b-2 ' + (tab === active ? 'border-white text-white' : 'border-transparent text-gray-400 hover:text-white')));
+  });
+
+  var page = data.pages[active.key];
+  if (!page) {
+    showLoading(TAB_LABELS[active.key] + 'を取得中...');
+    try {
+      page = await fetchData('getChannelTab', channel.id, active.key, active.params);
+    } catch (e) {
+      if (nav === S.navId) reportError(TAB_LABELS[active.key] + 'を表示できません', e);
+      return;
+    }
+    data.pages[active.key] = page;
+    if (nav !== S.navId) return;
+    hideLoading();
+  }
+  renderChannelTab(body, active.key, page);
+}
+
+function renderChannelTab(body, key, page) {
+  var field = key === 'playlists' ? 'playlists' : key === 'posts' ? 'posts' : 'items';
+  var container = el('div', key === 'posts' ? 'max-w-2xl mx-auto space-y-4' : key === 'shorts' ? SHORTS_CLASS : GRID_CLASS);
+  var all = page[field];
+
+  function append(items) {
+    items.forEach(function(item) {
+      if (key === 'posts') container.appendChild(postCard(item));
+      else if (key === 'playlists') container.appendChild(playlistCard(item));
+      else if (key === 'shorts') container.appendChild(shortCard(item, function() { openShort(all, all.indexOf(item)); }));
+      else container.appendChild(videoCard(item));
+    });
+  }
+
+  if (!all.length) body.appendChild(el('p', 'text-center text-gray-500 py-10', TAB_LABELS[key] + 'はありません'));
+  append(all);
+  body.appendChild(container);
+  body.appendChild(moreButton(page.continuation, 'browse', function(next) {
+    var added = next[field];
+    Array.prototype.push.apply(all, added);
+    page.continuation = next.continuation !== page.continuation ? next.continuation : '';
+    append(added);
+  }));
+}
+
+function subscribeButton(channel) {
+  function label() { return inLibrary('subs', 'channelId', channel.channelId) ? '登録済み' : 'チャンネル登録'; }
+  function style() {
+    return 'px-4 py-2 rounded-full text-xs font-bold ' +
+      (inLibrary('subs', 'channelId', channel.channelId) ? 'bg-[#272727] text-gray-300' : 'bg-white text-black');
+  }
+  return button(label(), '', function(node) {
+    toggleLibrary('subs', 'channelId', channel);
+    node.className = style();
+    node.textContent = label();
+  }, style());
+}
+
+function getQueue(id) {
+  if (S.queues[id]) return S.queues[id];
+  var queue = { id: id, title: '', author: '', items: [], continuation: '', index: -1, shuffle: false, loop: false, played: {}, back: [], filling: null, onchange: null };
+  S.queues[id] = queue;
+  queue.ready = fetchData('getPlaylist', id).then(function(res) {
+    queue.title = res.title;
+    queue.author = res.author;
+    queue.items = res.items;
+    queue.continuation = res.continuation;
+    queue.filling = fillQueue(queue);
+    return queue;
+  });
+  queue.ready.catch(function() { delete S.queues[id]; });
+  return queue;
+}
+
+async function fillQueue(queue) {
+  for (var page = 0; page < 30 && queue.continuation; page++) {
+    var res;
+    try {
+      res = await fetchData('getMore', queue.continuation, 'browse');
+    } catch (e) {
+      logDebug('WARN', '再生リストの続きを取得できません: ' + e.message);
+      break;
+    }
+    if (!res.items.length) break;
+    Array.prototype.push.apply(queue.items, res.items);
+    queue.continuation = res.continuation !== queue.continuation ? res.continuation : '';
+    if (queue.onchange) queue.onchange();
+  }
+  queue.continuation = '';
+}
+
+function localQueue(id, title, items) {
+  var queue = { id: id, title: title, author: '', items: items.slice(), continuation: '', index: -1, shuffle: false, loop: false, played: {}, back: [], filling: null, onchange: null };
+  queue.ready = Promise.resolve(queue);
+  S.queues[id] = queue;
+  return queue;
+}
+
+function playAt(queue, index) {
+  var video = queue.items[index];
+  if (!video) return;
+  S.queue = queue;
+  queue.index = index;
+  queue.played[video.videoId] = true;
+  go({ view: 'watch', v: video.videoId, list: queue.id, i: index });
+}
+
+function startQueue(queue, shuffle) {
+  queue.shuffle = shuffle;
+  queue.played = {};
+  queue.back = [];
+  playAt(queue, shuffle ? Math.floor(Math.random() * queue.items.length) : 0);
+}
+
+async function playPlaylist(id, shuffle) {
+  var nav = S.navId;
+  showLoading('再生リストを取得中...');
+  try {
+    var queue = await getQueue(id).ready;
+    if (nav !== S.navId) return;
+    hideLoading();
+    startQueue(queue, shuffle);
+  } catch (e) {
+    if (nav === S.navId) reportError('再生リストを再生できません', e);
+  }
+}
+
+async function showPlaylist(state, nav) {
+  switchView('Playlist');
+  var head = $('playlistHead');
+  var body = $('playlistBody');
+  head.textContent = '';
+  body.textContent = '';
+  showLoading('再生リストを取得中...');
+
+  var queue;
+  try {
+    queue = await getQueue(state.id).ready;
+  } catch (e) {
+    if (nav === S.navId) reportError('再生リストを表示できません', e);
+    return;
+  }
+  if (nav !== S.navId) return;
+  hideLoading();
+
+  head.appendChild(el('h2', 'text-2xl font-bold', queue.title));
+  var sub = el('div', 'text-sm text-gray-400 mt-1');
+  head.appendChild(sub);
+  var actions = el('div', 'flex flex-wrap gap-2 mt-3');
+  actions.appendChild(button('すべて再生', 'play', function() { startQueue(queue, false); },
+    'flex items-center gap-2 bg-white text-black px-5 py-2 rounded-full text-sm font-bold'));
+  actions.appendChild(button('シャッフル再生', 'shuffle', function() { startQueue(queue, true); }));
+  function saveLabel() { return inLibrary('playlists', 'playlistId', queue.id) ? '保存済み' : '保存'; }
+  actions.appendChild(button(saveLabel(), 'bookmark', function(node) {
+    var first = queue.items[0] || {};
+    toggleLibrary('playlists', 'playlistId', { playlistId: queue.id, title: queue.title, thumbnail: first.thumbnail || '', count: queue.items.length + '本' });
+    node.querySelector('span').textContent = saveLabel();
+  }));
+  head.appendChild(actions);
+
+  var rendered = 0;
+  function append() {
+    for (; rendered < queue.items.length; rendered++) {
+      (function(index) {
+        var row = el('div', 'flex items-center gap-2');
+        row.appendChild(el('span', 'w-7 text-right text-xs text-gray-500 flex-shrink-0', String(index + 1)));
+        var card = videoRow(queue.items[index], function() {
+          queue.shuffle = false;
+          playAt(queue, index);
+        }, true);
+        card.classList.add('flex-1');
+        row.appendChild(card);
+        body.appendChild(row);
+      })(rendered);
+    }
+    sub.textContent = [queue.author, queue.items.length + '本' + (queue.continuation ? '（読み込み中）' : '')].filter(Boolean).join(' • ');
+  }
+  append();
+  queue.onchange = function() { if (nav === S.navId) append(); };
+  if (queue.filling) queue.filling.then(function() { if (nav === S.navId) append(); });
+}
+
+async function step(direction) {
+  if (S.state.view !== 'watch') return;
+
+  if (S.state.short) {
+    var shorts = (S.shorts && S.shorts.items) || [];
+    var at = shorts.findIndex(function(v) { return v.videoId === S.vid; });
+    var target = shorts[at + direction];
+    if (target) go({ view: 'watch', v: target.videoId, short: true });
+    else toast(direction > 0 ? '最後のショートです' : '最初のショートです');
+    return;
+  }
+
+  if (S.state.list && S.preparing) {
+    var waiting = S.loadId;
+    await S.preparing;
+    if (waiting !== S.loadId) return;
+  }
+
+  var queue = S.state.list && S.queue;
+  if (!queue || queue.id !== S.state.list) {
+    if (direction > 0 && S.page && S.page.related.length) openVideo(S.page.related[0]);
+    else if (direction < 0) seekTo(0);
+    return;
+  }
+
+  var loadId = S.loadId;
+  var index;
+  if (direction > 0) {
+    if (queue.shuffle) {
+      var remaining = queue.items.map(function(v, i) { return i; }).filter(function(i) { return !queue.played[queue.items[i].videoId]; });
+      if (!remaining.length && queue.loop) {
+        queue.played = {};
+        remaining = queue.items.map(function(v, i) { return i; });
+      }
+      index = remaining.length ? remaining[Math.floor(Math.random() * remaining.length)] : -1;
+    } else {
+      index = queue.index + 1;
+      if (index >= queue.items.length && queue.filling) await queue.filling;
+      if (loadId !== S.loadId) return;
+      if (index >= queue.items.length) index = queue.loop ? 0 : -1;
+    }
+    if (index < 0) {
+      toast('再生リストの最後まで再生しました', '最初から', function() { startQueue(queue, queue.shuffle); }, 8000);
+      return;
+    }
+    queue.back.push(queue.index);
+  } else {
+    if (queue.shuffle && queue.back.length) index = queue.back.pop();
+    else index = queue.index > 0 ? queue.index - 1 : queue.loop ? queue.items.length - 1 : 0;
+  }
+  playAt(queue, index);
+}
+
+async function prepareQueue(state, loadId) {
+  var queue = getQueue(state.list);
+  try {
+    await queue.ready;
+  } catch (e) {
+    if (loadId !== S.loadId) return;
+    toast('再生リストを読み込めないため、この動画だけを再生します');
+    logDebug('WARN', e.message);
+    delete state.list;
+    S.queue = null;
+    renderQueue();
+    return;
+  }
+  function locate() {
+    if (queue.items[state.i] && queue.items[state.i].videoId === state.v) return state.i;
+    return queue.items.findIndex(function(v) { return v.videoId === state.v; });
+  }
+  if (locate() < 0 && queue.filling) await queue.filling;
+  if (loadId !== S.loadId) return;
+  S.queue = queue;
+  queue.index = locate();
+  queue.played[state.v] = true;
+  queue.onchange = function() { if (loadId === S.loadId) renderQueue(); };
+  if (queue.filling) queue.filling.then(queue.onchange);
+  renderQueue();
+  renderInfo();
+}
+
+function renderQueue() {
+  var panel = $('queuePanel');
+  panel.textContent = '';
+  var queue = S.state.list && S.queue && S.queue.id === S.state.list ? S.queue : null;
+  if (!queue) {
+    hide('queuePanel');
+    return;
+  }
+  show('queuePanel');
+
+  var head = el('div', 'p-3 border-b border-[#303030]');
+  head.appendChild(el('div', 'font-bold text-sm line-clamp-2', queue.title));
+  head.appendChild(el('div', 'text-xs text-gray-400 mt-0.5', (queue.index >= 0 ? queue.index + 1 : '-') + ' / ' + queue.items.length + (queue.continuation ? '（読み込み中）' : '')));
+  var tools = el('div', 'flex flex-wrap gap-1.5 mt-2');
+  function toolClass(active) {
+    return 'px-3 py-1.5 rounded-full text-xs flex items-center gap-1.5 ' + (active ? 'bg-white text-black font-bold' : 'bg-[#272727] text-gray-200');
+  }
+  tools.appendChild(button('ループ', 'repeat', function() { queue.loop = !queue.loop; renderQueue(); }, toolClass(queue.loop)));
+  tools.appendChild(button('シャッフル', 'shuffle', function() {
+    queue.shuffle = !queue.shuffle;
+    queue.played = {};
+    queue.played[S.vid] = true;
+    queue.back = [];
+    renderQueue();
+  }, toolClass(queue.shuffle)));
+  tools.appendChild(button('最初から', 'backward-fast', function() { startQueue(queue, false); }, toolClass(false)));
+  head.appendChild(tools);
+  panel.appendChild(head);
+
+  var list = el('div', 'max-h-[420px] overflow-y-auto p-1');
+  var current = null;
+  queue.items.forEach(function(v, i) {
+    var row = videoRow(v, function() { playAt(queue, i); }, true);
+    row.firstElementChild.classList.replace('w-40', 'w-28');
+    if (i === queue.index) {
+      row.classList.add('bg-[#2a2a2a]');
+      current = row;
+    }
+    list.appendChild(row);
+  });
+  panel.appendChild(list);
+  if (current) list.scrollTop = current.offsetTop - list.offsetTop - 60;
+}
+
+function historyEntry(videoId) {
+  return LIB.history.find(function(h) { return h.videoId === videoId; });
+}
+
+function addHistory(videoId, extra) {
+  var old = historyEntry(videoId) || {};
+  var entry = Object.assign({ videoId: videoId, title: videoId, author: '', thumbnail: 'https://i.ytimg.com/vi/' + videoId + '/hqdefault.jpg', pos: 0, dur: 0 }, old, extra || {});
+  LIB.history = [entry].concat(LIB.history.filter(function(h) { return h.videoId !== videoId; })).slice(0, 200);
+  saveLibrary();
+}
+
+function saveProgress(completed) {
+  var entry = S.vid && historyEntry(S.vid);
+  if (!entry) return;
+  var position = completed ? 0 : currentPosition();
+  if (!completed && position < 1) return;
+  entry.pos = Math.floor(position);
+  entry.dur = Math.floor(S.duration || entry.dur || 0);
+  saveLibrary();
+}
+
+function showWatch(state) {
+  switchView('Watch');
+  saveProgress(false);
+  var loadId = ++S.loadId;
+  var videoId = state.v;
+  S.vid = videoId;
+  S.info = null;
+  S.page = null;
+  S.extracted = null;
+  S.ended = false;
+  S.loop = false;
+  S.position = 0;
+  S.duration = 0;
+  destroyPlayer();
+  S.currentMethod = PREF.method;
+
+  var saved = historyEntry(videoId);
+  var resume = !state.list && !state.short && saved && saved.pos > 10 && (!saved.dur || saved.pos < saved.dur - 15);
+  S.startAt = resume ? saved.pos : 0;
+  addHistory(videoId);
+  if (!state.list) S.queue = null;
+
+  $('playerContainer').classList.toggle('is-short', !!state.short);
+  updateTheater();
+  populateQualitySelector([]);
+  $('wDesc').classList.add('line-clamp-3');
+  $('descToggle').textContent = 'もっと見る';
+  $('relatedList').textContent = '';
+  $('commentList').textContent = '';
+  $('commentMore').textContent = '';
+  hide('commentSection');
+  renderInfo();
+  renderQueue();
+  updateNavButtons();
+
+  logDebug('INFO', '=== 動画読み込み開始: ' + videoId + ' ===');
+  updateMethodButtons();
+  startPlayback();
+  if (resume) {
+    toast('前回の続き ' + formatTime(saved.pos) + ' から再生します', '最初から', function() {
+      S.startAt = 0;
+      seekTo(0);
+    }, 6000);
+  }
+
+  S.preparing = state.list ? prepareQueue(state, loadId) : null;
+  loadInfo(videoId, loadId);
+  loadPage(videoId, loadId);
+}
+
+function formatTime(seconds) {
+  var s = Math.floor(seconds);
+  var h = Math.floor(s / 3600);
+  var m = Math.floor(s / 60) % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0');
+}
+
+async function loadInfo(videoId, loadId) {
+  try {
+    var res = await call('getVideoInfo', videoId);
+    if (loadId !== S.loadId) return;
+    (res.debugLogs || []).forEach(function(l) { logDebug('SERVER', l); });
+    if (res.success) {
+      S.info = res.info;
+      renderInfo();
+    }
+  } catch (e) {
+    logDebug('WARN', '動画概要を取得できません: ' + e.message);
+  }
+}
+
+async function loadPage(videoId, loadId) {
+  var page;
+  try {
+    page = await fetchData('getWatchPage', videoId);
+  } catch (e) {
+    logDebug('WARN', '関連動画とコメントを取得できません: ' + e.message);
+    return;
+  }
+  if (loadId !== S.loadId) return;
+  S.page = page;
+  renderInfo();
+  updateNavButtons();
+
+  var list = $('relatedList');
+  function append(items) {
+    items.forEach(function(v) {
+      var row = videoRow(v, null, true);
+      list.appendChild(row);
+    });
+  }
+  append(page.related);
+  list.appendChild(moreButton(page.relatedContinuation, 'next', function(next) {
+    var button = list.lastElementChild;
+    Array.prototype.push.apply(page.related, next.items);
+    append(next.items);
+    list.appendChild(button);
+  }));
+  if (page.commentsToken) {
+    show('commentSection');
+    loadComments(page.commentsToken, loadId);
+  }
+}
+
+async function loadComments(token, loadId) {
+  var more = $('commentMore');
+  more.textContent = '';
+  more.appendChild(el('p', 'text-xs text-gray-500', 'コメントを読み込み中...'));
+  var res;
+  try {
+    res = await fetchData('getComments', token);
+  } catch (e) {
+    if (loadId !== S.loadId) return;
+    more.textContent = '';
+    more.appendChild(button('コメントを再読み込み', 'rotate-right', function() { loadComments(token, loadId); }));
+    return;
+  }
+  if (loadId !== S.loadId) return;
+  more.textContent = '';
+  res.comments.forEach(function(c) {
+    var row = el('div', 'flex gap-3');
+    row.appendChild(image(c.avatar, 'w-9 h-9 rounded-full bg-[#222] flex-shrink-0'));
+    var body = el('div', 'min-w-0 flex-1');
+    var head = el('div', 'text-xs text-gray-400 flex flex-wrap gap-2');
+    head.appendChild(el('span', 'font-semibold ' + (c.isCreator ? 'bg-[#444] text-white px-1.5 rounded-full' : 'text-gray-200'), c.author));
+    head.appendChild(el('span', '', c.published));
+    body.appendChild(head);
+    var text = el('div', 'text-sm whitespace-pre-wrap break-words mt-1');
+    richText(text, c.text, true);
+    body.appendChild(text);
+    body.appendChild(el('div', 'text-xs text-gray-500 mt-1', '高評価 ' + (c.likes || '0') + (c.replies && c.replies !== '0' ? ' • 返信 ' + c.replies : '')));
+    row.appendChild(body);
+    $('commentList').appendChild(row);
+  });
+  if (!$('commentList').childElementCount) $('commentList').appendChild(el('p', 'text-sm text-gray-500', 'コメントはありません'));
+  if (res.next) more.appendChild(button('コメントをさらに表示', 'chevron-down', function() { loadComments(res.next, loadId); }));
+}
+
+function renderInfo() {
+  var page = S.page || {};
+  var info = S.info || {};
+  var item = (S.queue && S.queue.items.find(function(v) { return v.videoId === S.vid; })) ||
+    (S.shorts && S.shorts.items.find(function(v) { return v.videoId === S.vid; })) || {};
+  var realTitle = page.title || (info.title !== 'YouTube Video' && info.title) || item.title || '';
+  var author = page.author || (info.author !== 'YouTube Channel' && info.author) || item.author || '';
+  var description = page.description || info.description || '';
+  var views = page.views || (info.viewCount ? info.viewCount + ' 回視聴' : '');
+
+  $('wTitle').textContent = realTitle || '動画情報を取得中...';
+  $('wAuthor').textContent = author;
+  $('wViews').textContent = page.subscribers || '';
+  $('wStats').textContent = [views, page.date].filter(Boolean).join(' • ');
+  richText($('wDesc'), description || (S.page ? '概要はありません' : ''), true);
+  $('wAvatar').src = page.avatar || '';
+  $('wAvatar').classList.toggle('invisible', !page.avatar);
+  $('likeCount').textContent = page.likes || '高評価';
+
+  var sub = $('subscribeBox');
+  sub.textContent = '';
+  if (page.channelId) sub.appendChild(subscribeButton({ channelId: page.channelId, title: author, thumbnail: page.avatar }));
+  updateLaterLabel();
+  if (realTitle) addHistory(S.vid, { title: realTitle, author: author, channelId: page.channelId || item.channelId || '', isShort: !!S.state.short });
+}
+
+function currentVideo() {
+  var entry = historyEntry(S.vid) || {};
+  return { videoId: S.vid, title: entry.title || S.vid, author: entry.author, channelId: entry.channelId, isShort: !!S.state.short };
+}
+
+function updateLaterLabel() {
+  $('laterLabel').textContent = inLibrary('later', 'videoId', S.vid) ? '追加済み' : '後で見る';
+}
+
+function toggleCurrentLater() {
+  toggleWatchLater(currentVideo());
+  updateLaterLabel();
+}
+
+function openCurrentChannel() {
+  var entry = historyEntry(S.vid) || {};
+  var id = (S.page && S.page.channelId) || entry.channelId;
+  if (id) openChannel(id);
+}
+
+function copyShareUrl() {
+  if (!S.vid) return;
+  var url = S.state.short ? 'https://www.youtube.com/shorts/' + S.vid : 'https://www.youtube.com/watch?v=' + S.vid;
+  if (S.state.list && S.state.list.indexOf('local:') !== 0) url += '&list=' + S.state.list;
+  copyText(url, '動画URLをコピーしました');
+}
+
+function updateNavButtons() {
+  var queued = !!(S.state.list || S.state.short);
+  $('btnPrev').classList.toggle('hidden', !queued);
+  $('btnNext').classList.toggle('hidden', !queued && !(S.page && S.page.related.length));
+  $('btnLoop').setAttribute('aria-pressed', S.loop);
+  $('btnLoop').classList.toggle('!bg-white', S.loop);
+  $('btnLoop').classList.toggle('!text-black', S.loop);
+  $('autoplayToggle').checked = PREF.autoplay;
+}
+
+function toggleLoop() {
+  S.loop = !S.loop;
+  updateNavButtons();
+}
+
+function toggleAutoplay(checked) {
+  PREF.autoplay = checked;
+  savePrefs();
+}
+
+function updateTheater() {
+  $('watchLayout').classList.toggle('is-theater', PREF.theater || !!S.state.short);
+}
+
+function toggleTheater() {
+  PREF.theater = !PREF.theater;
+  savePrefs();
+  updateTheater();
+}
+
+function toggleFullscreen() {
+  if (document.fullscreenElement) {
+    document.exitFullscreen();
+  } else if ($('playerContainer').requestFullscreen) {
+    $('playerContainer').requestFullscreen().catch(function(e) { toast('全画面にできません: ' + e.message); });
+  }
+}
+
+function toggleDesc() {
+  var collapsed = $('wDesc').classList.toggle('line-clamp-3');
+  $('descToggle').textContent = collapsed ? 'もっと見る' : '一部を表示';
+}
+
+function expandDesc() {
+  if ($('wDesc').classList.contains('line-clamp-3')) toggleDesc();
+}
+
+function goLibrary(section) { go({ view: 'library', section: section }); }
+
+async function showLibrary(state, nav) {
+  switchView('Library');
+  var titles = { history: '履歴', later: '後で見る', subs: '登録チャンネル', playlists: '保存した再生リスト' };
+  var body = $('libraryBody');
+  var actions = $('libraryActions');
+  $('libraryTitle').textContent = titles[state.section];
+  body.textContent = '';
+  actions.textContent = '';
+
+  function empty() { body.appendChild(el('p', 'text-gray-500 py-10 text-center', 'まだ何もありません')); }
+  function removableRow(list, v, onClick) {
+    var row = el('div', 'flex items-center gap-2');
+    var card = videoRow(v, onClick, true);
+    card.classList.add('flex-1');
+    row.appendChild(card);
+    var remove = button('', 'xmark', function() {
+      LIB[list] = LIB[list].filter(function(x) { return x.videoId !== v.videoId; });
+      saveLibrary();
+      row.remove();
+    }, 'w-8 h-8 flex-shrink-0 rounded-full hover:bg-[#333] text-gray-400');
+    remove.title = '削除';
+    row.appendChild(remove);
+    return row;
+  }
+
+  if (state.section === 'history') {
+    if (!LIB.history.length) return empty();
+    actions.appendChild(button('履歴をすべて削除', 'trash', function() {
+      if (!confirm('再生履歴をすべて削除しますか？')) return;
+      LIB.history = [];
+      saveLibrary();
+      showLibrary(state, nav);
+    }));
+    LIB.history.forEach(function(v) { body.appendChild(removableRow('history', v)); });
+  } else if (state.section === 'later') {
+    if (!LIB.later.length) return empty();
+    actions.appendChild(button('すべて再生', 'play', function() { startQueue(localQueue('local:later', '後で見る', LIB.later), false); }));
+    LIB.later.forEach(function(v) { body.appendChild(removableRow('later', v)); });
+  } else if (state.section === 'playlists') {
+    if (!LIB.playlists.length) return empty();
+    var grid = el('div', GRID_CLASS);
+    LIB.playlists.forEach(function(p) { grid.appendChild(playlistCard(p)); });
+    body.appendChild(grid);
+  } else {
+    if (!LIB.subs.length) return empty();
+    var chips = el('div', 'flex gap-4 overflow-x-auto pb-3 mb-4 border-b border-[#282828]');
+    LIB.subs.forEach(function(c) {
+      var chip = clickable(el('div', 'w-20 flex-shrink-0 text-center cursor-pointer'), function() { openChannel(c.channelId); });
+      chip.appendChild(image(c.thumbnail, 'w-14 h-14 rounded-full mx-auto bg-[#222]'));
+      chip.appendChild(el('div', 'text-[11px] mt-1 line-clamp-2', c.title));
+      chips.appendChild(chip);
+    });
+    body.appendChild(chips);
+    showLoading('新着動画を取得中...');
+    try {
+      var res = await fetchData('getSubscriptionFeed', LIB.subs.map(function(c) { return c.channelId; }));
+      if (nav !== S.navId) return;
+      hideLoading();
+      var feed = el('div', GRID_CLASS);
+      res.items.forEach(function(v) { feed.appendChild(videoCard(v)); });
+      body.appendChild(feed);
+    } catch (e) {
+      if (nav === S.navId) reportError('新着を取得できません', e);
+    }
+  }
+}
+
+function clearInput() {
+  $('q').value = '';
+  hide('clearBtn');
+  $('q').focus();
+}
+
+function toggleSidebar() {
+  var bar = $('sidebar');
+  if (window.matchMedia('(min-width: 768px)').matches) {
+    bar.classList.toggle('md:flex');
+  } else {
+    bar.classList.toggle('hidden');
+    bar.classList.toggle('flex');
+  }
+}
+
+function handleKey(e) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  var tag = e.target.tagName;
+  if (/^(INPUT|TEXTAREA|SELECT|VIDEO|AUDIO)$/.test(tag)) return;
+  if (e.key === '/') {
+    e.preventDefault();
+    $('q').focus();
+    return;
+  }
+  if (S.state.view !== 'watch') return;
+  if ((e.key === ' ' || e.key === 'Enter') && (tag === 'BUTTON' || tag === 'A' || e.target.getAttribute('role') === 'button')) return;
+
+  var key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  var actions = {
+    ' ': togglePlay,
+    k: togglePlay,
+    j: function() { seekBy(-10); },
+    l: function() { seekBy(10); },
+    ArrowLeft: function() { seekBy(-5); },
+    ArrowRight: function() { seekBy(5); },
+    ArrowUp: function() { if (S.state.short) step(-1); else setVolume(PREF.volume + 0.05); },
+    ArrowDown: function() { if (S.state.short) step(1); else setVolume(PREF.volume - 0.05); },
+    m: function() { PREF.muted = !PREF.muted; savePrefs(); applyVolumeAndSpeed(); },
+    f: toggleFullscreen,
+    t: toggleTheater,
+    n: function() { if (e.shiftKey) step(1); },
+    p: function() { if (e.shiftKey) step(-1); }
+  };
+  if (actions[key]) {
+    e.preventDefault();
+    actions[key]();
+  }
+}
+
+function init() {
+  var input = $('q');
+  input.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      input.blur();
+      doSearch();
+    }
+  });
+  input.addEventListener('input', function() { $('clearBtn').classList.toggle('hidden', !input.value); });
+  document.addEventListener('keydown', handleKey);
+  bindPlayerEvents();
+  applyVolumeAndSpeed();
+
+  var history = scriptHistory();
+  if (history) {
+    history.setChangeHandler(function(e) { render(e.state && e.state.view ? e.state : { view: 'home' }); });
+  }
+  go({ view: 'home' }, true);
+}
+
+init();
+</script>
+</body>
+</html>
