@@ -195,14 +195,10 @@ async function getVideoStreams(videoId) {
 
         if (pStatus === 'OK' && data.streamingData) {
           var sd = data.streamingData;
-          vids = [];
-          audios = [];
-          resolutionsSet = {};
-          streamUrl = '';
 
-          if (sd.hlsManifestUrl) {
+          if (sd.hlsManifestUrl && !hlsUrl) {
             hlsUrl = sd.hlsManifestUrl;
-            debugLogs.push('[getVideoStreams] HLSマニフェスト取得');
+            debugLogs.push('[getVideoStreams] HLSマニフェスト取得 (' + c.name + ')');
           }
 
           if (sd.formats && sd.formats.length > 0) {
@@ -218,7 +214,8 @@ async function getVideoStreams(videoId) {
                   height: height,
                   ext: (fmt.mimeType && fmt.mimeType.indexOf('webm') >= 0) ? 'webm' : 'mp4',
                   qualityLabel: fmt.qualityLabel || (height + 'p'),
-                  isCombined: true
+                  isCombined: true,
+                  clientKey: c.name
                 });
                 if (!streamUrl) streamUrl = url;
               }
@@ -241,7 +238,8 @@ async function getVideoStreams(videoId) {
                     abr: abr,
                     isDefault: !af.audioTrack || !!af.audioTrack.audioIsDefault,
                     track: (af.audioTrack && af.audioTrack.displayName) || '',
-                    xtags: af.xtags || ''
+                    xtags: af.xtags || '',
+                    clientKey: c.name
                   });
                 } else {
                   var aHeight = af.height || (af.qualityLabel ? parseInt(af.qualityLabel, 10) : 0);
@@ -252,7 +250,8 @@ async function getVideoStreams(videoId) {
                     height: aHeight,
                     ext: ext,
                     qualityLabel: af.qualityLabel || (aHeight + 'p'),
-                    isCombined: false
+                    isCombined: false,
+                    clientKey: c.name
                   });
                 }
               }
@@ -261,8 +260,10 @@ async function getVideoStreams(videoId) {
 
           debugLogs.push('[getVideoStreams] 抽出完了 (' + c.name + '): 映像=' + vids.length + ', 音声=' + audios.length);
           if (vids.length || audios.length || hlsUrl) {
-            clientUsed = c.name;
-            break;
+            if (!clientUsed) clientUsed = c.name;
+            if ((vids.some(function(v) { return v.isCombined; }) || (vids.length && audios.length)) && hlsUrl) {
+              break;
+            }
           }
         }
       } else {
@@ -341,6 +342,35 @@ async function getTrendingVideos() {
 
   var result = { success: true, items: items };
   putCache_(cache, 'trending', result, 1800);
+  return result;
+}
+
+async function getShortsFeed() {
+  var cache = CacheService.getScriptCache();
+  var cached = cache.get('shorts_feed');
+  if (cached) return JSON.parse(cached);
+
+  var queries = ['#shorts 日本', '#shorts 音楽', '#shorts ゲーム', '#shorts おもしろ'];
+  var requests = queries.map(function(q) {
+    return innertubeRequest_('search', { query: q, params: 'EgIYAQ%3D%3D' });
+  });
+  var items = [];
+  try {
+    items = interleave_((await fetchAll_(requests)).map(function(resp) {
+      if (resp.getResponseCode() !== 200) return [];
+      return parseVideoList_(JSON.parse(resp.getContentText()).contents).map(function(v) {
+        v.isShort = true;
+        return v;
+      });
+    }), 36);
+  } catch (e) {
+    console.warn(String(e));
+  }
+  if (!items.length) {
+    return { success: true, items: [] };
+  }
+  var result = { success: true, items: items };
+  putCache_(cache, 'shorts_feed', result, 900);
   return result;
 }
 
@@ -932,6 +962,7 @@ module.exports = {
   searchVideos,
   getMore,
   getTrendingVideos,
+  getShortsFeed,
   getWatchPage,
   getComments,
   getChannel,

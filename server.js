@@ -57,15 +57,24 @@ function readBody(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
+    let failed = false;
     req.on('data', chunk => {
+      if (failed) return;
       size += chunk.length;
-      if (size <= BODY_LIMIT) chunks.push(chunk);
+      if (size > BODY_LIMIT) {
+        failed = true;
+        reject(Object.assign(new Error('リクエストが大きすぎます'), { status: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
     });
     req.on('end', () => {
-      if (size > BODY_LIMIT) reject(Object.assign(new Error('リクエストが大きすぎます'), { status: 413 }));
-      else resolve(Buffer.concat(chunks).toString());
+      if (!failed) resolve(Buffer.concat(chunks).toString());
     });
-    req.on('error', reject);
+    req.on('error', err => {
+      if (!failed) reject(err);
+    });
   });
 }
 
@@ -92,7 +101,9 @@ async function handleApi(req, res, name) {
 
 const server = http.createServer((req, res) => {
   const pathname = req.url.split('?')[0];
-  if (pathname === '/healthz') return send(res, 200, { 'Content-Type': 'text/plain' }, 'ok');
+  if (pathname === '/healthz') {
+    return send(res, 200, { 'Content-Type': 'text/plain' }, req.method === 'HEAD' ? undefined : 'ok');
+  }
   if (!authorized(req)) return send(res, 401, { 'WWW-Authenticate': 'Basic realm="BENUTUBE", charset="UTF-8"' }, 'Unauthorized');
   if (pathname.startsWith('/api/')) return handleApi(req, res, pathname.slice(5));
 
